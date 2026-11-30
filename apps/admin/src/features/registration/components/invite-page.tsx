@@ -170,10 +170,17 @@ export function InvitePage({ legacyToken }: InvitePageProps): React.JSX.Element 
         <Typography variant="caption" color="text.secondary">
           Signing in as
         </Typography>
-        <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{invite.fullName}</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
-          {invite.email}
-        </Typography>
+        {typeof invite.fullName === 'string' && invite.fullName.trim() !== '' ? (
+          <>
+            <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{invite.fullName}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+              {invite.email}
+            </Typography>
+          </>
+        ) : (
+          // An API that does not send the name yet (not restarted after an update): the email alone, as before.
+          <Typography sx={{ fontWeight: 600, wordBreak: 'break-all' }}>{invite.email}</Typography>
+        )}
         {isReset ? null : (
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
             <Typography variant="body2" color="text.secondary">

@@ -126,6 +126,15 @@ describe('InvitePage', () => {
     expect(api.acceptInvite).toHaveBeenCalledWith({ token: TOKEN, password: GOOD });
   });
 
+  it('shows the email alone when the API sends no name', async () => {
+    api.fetchInvitePreview.mockResolvedValue({ ...PREVIEW, fullName: '' });
+    render(<InvitePage />);
+    await screen.findByRole('heading', { level: 1, name: 'Join Atlantic Stays' });
+
+    expect(screen.getByText('paul@atlantic.example')).toBeTruthy();
+    expect(screen.queryByText('Paul Martin')).toBeNull();
+  });
+
   it('has no name field: the admin already entered the name, and it can be changed later in Account', async () => {
     render(<InvitePage />);
     await screen.findByRole('heading', { level: 1, name: 'Join Atlantic Stays' });
