@@ -113,7 +113,7 @@ describe('InvitePage', () => {
     expect(submit.disabled).toBe(false);
   });
 
-  it('accepts (the server sets the session cookie) and goes home (name sent only when typed)', async () => {
+  it('accepts (the server sets the session cookie) and goes home', async () => {
     api.acceptInvite.mockResolvedValue({ signedIn: true });
     render(<InvitePage />);
     await screen.findByRole('heading', { level: 1, name: 'Join Atlantic Stays' });
@@ -126,17 +126,11 @@ describe('InvitePage', () => {
     expect(api.acceptInvite).toHaveBeenCalledWith({ token: TOKEN, password: GOOD });
   });
 
-  it('sends the typed name', async () => {
-    api.acceptInvite.mockResolvedValue({ signedIn: true });
+  it('has no name field: the admin already entered the name, and it can be changed later in Account', async () => {
     render(<InvitePage />);
     await screen.findByRole('heading', { level: 1, name: 'Join Atlantic Stays' });
 
-    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Paul Martin' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: GOOD } });
-    fireEvent.change(screen.getByLabelText(/Confirm password/), { target: { value: GOOD } });
-    fireEvent.click(screen.getByRole('button', { name: 'Accept invitation' }));
-
-    await waitFor(() => expect(api.acceptInvite).toHaveBeenCalledWith({ token: TOKEN, password: GOOD, fullName: 'Paul Martin' }));
+    expect(screen.queryByLabelText('Your name')).toBeNull();
   });
 
   it('switches to the invalid page when the link was used in the meantime', async () => {

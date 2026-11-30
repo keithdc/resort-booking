@@ -46,7 +46,7 @@ Ports used by the dev setup: web `3000`, admin `3001`, API `3002`.
 
 1. Team, "Invite someone": a test email, a name, role **Employee**, leave "Can handle refunds and money actions" **unticked**.
 2. **Expected:** a one-time link dialog with Copy. If email is not set up it says so. Copy the link.
-3. Open the link in a private window. **Expected:** "Join <organization>", your email and role, an optional name and a password with a live rule checklist. Accept it. **Expected:** you are signed in as the employee with an "Employee" chip.
+3. Open the link in a private window. **Expected:** "Join <organization>", your email and role, and a password with a live rule checklist (no name field: the name the admin entered is kept and can be changed later in Account). Accept it. **Expected:** you are signed in as the employee with an "Employee" chip.
 4. As the employee check: no Team, Audit log or Properties in the menu, Reports show no money figures (until an admin gives that employee refund access, see section 14, step 25), and opening `/team` shows "Only admins can open this page".
 5. Back as admin, on the employee row choose **Reset access** and confirm. **Expected:** a one-time link. Open it in a private window. **Expected:** only **Password** and **Confirm password**, "Signing in as <email>", the heading "Reset your password" and the button "Set new password". No name field. After saving, the member's name on the Team page is unchanged.
 6. Pending invitations: on an unused invitation click **New link** (or Copy new link). **Expected:** the old link stops working, the new one works.

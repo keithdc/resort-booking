@@ -48,14 +48,13 @@ function takeTokenFromAddress(legacyToken: string | undefined): string | null {
 type Preview = { state: 'loading' } | { state: 'invalid' } | { state: 'error'; message: string } | { state: 'ready'; invite: InvitePreview };
 
 /**
- * The page behind an invitation (or access-reset) link: who invited you, the role, then name and password.
+ * The page behind an invitation (or access-reset) link: who invited you, the role, then the password.
  * Unknown, used, revoked and expired links all give the same friendly "link not valid" page.
  */
 export function InvitePage({ legacyToken }: InvitePageProps): React.JSX.Element {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview>({ state: 'loading' });
   const [token, setToken] = useState<string | null>(null);
-  const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [pending, setPending] = useState(false);
@@ -134,23 +133,21 @@ export function InvitePage({ legacyToken }: InvitePageProps): React.JSX.Element 
   const { invite } = preview;
   const mismatch = confirm !== '' && confirm !== password;
   const isReset = invite.isReset;
-  const nameOk = isReset || fullName.trim() === '' || fullName.trim().length >= 2;
-  const canSubmit = !pending && nameOk && validatePassword(password, { email: invite.email }).ok && confirm === password;
+  const canSubmit = !pending && validatePassword(password, { email: invite.email }).ok && confirm === password;
 
   const onSubmit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     setPending(true);
     setError(null);
     try {
-      // A reset link only sets a password: the name is never sent.
-      const name = isReset ? '' : fullName.trim();
+      // An invitation or reset link only sets a password: the name is the one the admin entered (change it later in Account).
       // The BFF sets the httpOnly session cookie; the answer carries no token.
       if (token === null) {
         setPreview({ state: 'invalid' });
         setPending(false);
         return;
       }
-      await acceptInvite({ token, password, ...(name === '' ? {} : { fullName: name }) });
+      await acceptInvite({ token, password });
       router.replace('/');
       router.refresh();
     } catch (err: unknown) {
@@ -185,16 +182,6 @@ export function InvitePage({ legacyToken }: InvitePageProps): React.JSX.Element 
       </Box>
       {error !== null ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
       <Stack component="form" spacing={2} onSubmit={(event): void => void onSubmit(event)} noValidate>
-        {isReset ? null : (
-          <TextField
-            label="Your name"
-            value={fullName}
-            onChange={(event): void => setFullName(event.target.value)}
-            autoComplete="name"
-            helperText="Optional: leave empty to keep the name your admin entered."
-            slotProps={{ htmlInput: { maxLength: 120 } }}
-          />
-        )}
         <NewPasswordField label="Password" value={password} onChange={setPassword} email={invite.email} />
         <PasswordInput
           toggleLabel="Show confirm password"
