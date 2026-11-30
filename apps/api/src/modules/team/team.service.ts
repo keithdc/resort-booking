@@ -237,7 +237,7 @@ export class TeamService {
   public async preview(token: string, context: PublicContext): Promise<InvitePreview> {
     await this.limiter.checkInvitePreview(context.ip);
     const invite = await this.openInvite(token);
-    return { organizationName: invite.organizationName, email: invite.email, role: invite.role, isReset: invite.staffUserId !== null };
+    return { organizationName: invite.organizationName, fullName: invite.fullName, email: invite.email, role: invite.role, isReset: invite.staffUserId !== null };
   }
 
   /**

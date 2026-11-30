@@ -24,7 +24,7 @@ vi.mock('@/features/configuration', async () => ({
 
 const TOKEN = 'a'.repeat(64);
 const GOOD = 'Correct-Horse-9';
-const PREVIEW: InvitePreview = { organizationName: 'Atlantic Stays', email: 'paul@atlantic.example', role: 'employee', isReset: false };
+const PREVIEW: InvitePreview = { organizationName: 'Atlantic Stays', fullName: 'Paul Martin', email: 'paul@atlantic.example', role: 'employee', isReset: false };
 const RESET_PREVIEW: InvitePreview = { ...PREVIEW, isReset: true };
 
 describe('InvitePage', () => {
@@ -131,6 +131,9 @@ describe('InvitePage', () => {
     await screen.findByRole('heading', { level: 1, name: 'Join Atlantic Stays' });
 
     expect(screen.queryByLabelText('Your name')).toBeNull();
+    // The name the admin entered is shown as information, with the email under it.
+    expect(screen.getByText('Paul Martin')).toBeTruthy();
+    expect(screen.getByText('paul@atlantic.example')).toBeTruthy();
   });
 
   it('switches to the invalid page when the link was used in the meantime', async () => {

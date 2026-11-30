@@ -56,22 +56,22 @@ describe('RegistrationController', () => {
   });
 
   it('previews an invitation from a token in the BODY, with the caller IP (new links keep the token out of the address)', async () => {
-    preview.mockResolvedValue({ organizationName: 'Humphreys', email: 'new@example.com', role: 'employee', isReset: false });
+    preview.mockResolvedValue({ organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false });
 
     await expect(controller.previewByBody({ token: TOKEN }, request())).resolves.toEqual({
       status: 'ok',
-      data: { organizationName: 'Humphreys', email: 'new@example.com', role: 'employee', isReset: false },
+      data: { organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false },
     });
 
     expect(preview).toHaveBeenCalledWith(TOKEN, { ip: '203.0.113.7', requestId: 'req-1' });
   });
 
   it('previews an invitation with the caller IP', async () => {
-    preview.mockResolvedValue({ organizationName: 'Humphreys', email: 'new@example.com', role: 'employee', isReset: false });
+    preview.mockResolvedValue({ organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false });
 
     await expect(controller.preview(TOKEN, request())).resolves.toEqual({
       status: 'ok',
-      data: { organizationName: 'Humphreys', email: 'new@example.com', role: 'employee', isReset: false },
+      data: { organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false },
     });
 
     expect(preview).toHaveBeenCalledWith(TOKEN, { ip: '203.0.113.7', requestId: 'req-1' });

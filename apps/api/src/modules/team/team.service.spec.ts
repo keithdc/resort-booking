@@ -706,7 +706,7 @@ describe('TeamService', () => {
     it('shows only the workspace name, the email and the role of an open invitation', async () => {
       repo.findInviteByTokenHash.mockResolvedValue(inviteRecord());
 
-      await expect(service.preview(TOKEN, CONTEXT)).resolves.toEqual({ organizationName: 'Humphreys', email: 'new@example.com', role: 'employee', isReset: false });
+      await expect(service.preview(TOKEN, CONTEXT)).resolves.toEqual({ organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false });
 
       expect(repo.findInviteByTokenHash).toHaveBeenCalledWith(hashSessionToken(TOKEN));
       expect(limiter.checkInvitePreview).toHaveBeenCalledWith('203.0.113.7');

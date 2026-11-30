@@ -96,6 +96,8 @@ export interface InviteIssued {
 /** What the invitation page shows before the person chooses a password. */
 export interface InvitePreview {
   organizationName: string;
+  /** The name the admin entered for this person (shown, not editable here). */
+  fullName: string;
   email: string;
   role: StaffRole;
   /** True for an access-reset link for an existing member: the page asks for a new password only. */
