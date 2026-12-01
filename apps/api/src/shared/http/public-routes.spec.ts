@@ -116,6 +116,7 @@ describe('public routes and rate limits', () => {
     'GET /properties/:slug/request-options',
     'GET /properties/:slug/cancellation-policy',
     'GET /identity/organization',
+    'GET /calendar/:file',
   ])('limits %s', (key) => {
     expect(routes.get(key)).toBe(true);
   });

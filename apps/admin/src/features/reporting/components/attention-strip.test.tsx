@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AttentionStrip } from './attention-strip';
 
-const ZERO = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0 };
+const ZERO = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 };
 
 describe('AttentionStrip', () => {
   afterEach(cleanup);
@@ -42,7 +42,7 @@ describe('AttentionStrip', () => {
     const onOpenTab = vi.fn();
     render(
       <AttentionStrip
-        attention={{ ...ZERO, unpaidAtHotelCount: 3, unpaidAtHotelCents: 240000, unpaidAtHotelArrivalsNext7DaysCount: 2, unpaidAtHotelPastCount: 1 }}
+        attention={{ ...ZERO, unpaidAtHotelCount: 3, unpaidAtHotelCents: 240000, unpaidAtHotelArrivalsNext7DaysCount: 2, unpaidAtHotelPastCount: 1, calendarProblemCount: 0, calendarClashCount: 0 }}
         currencyCode="EUR"
         onOpenTab={onOpenTab}
       />,

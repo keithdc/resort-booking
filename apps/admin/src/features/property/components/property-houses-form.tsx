@@ -33,6 +33,7 @@ import { ApiRequestError } from '@/shared/services/api-client';
 import { centsFromEuroInput, eurosInputFromCents, formatCents } from '@/shared/utils/money';
 import { createStaffHouse, fetchStaffHouse, updateStaffHouse } from '../services/staff-property-api';
 import { usePropertyRatePeriods } from '../hooks/use-property-rate-periods';
+import { HouseCalendarSyncDialog } from './house-calendar-sync-dialog';
 import { HouseRatePeriodsDialog } from './house-rate-periods-dialog';
 import { HouseSeasonalRatesList } from './house-seasonal-rates-list';
 import { stickyFirstColumn } from '@/shared/utils/sticky-first-column';
@@ -78,6 +79,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [ratesHouse, setRatesHouse] = useState<HouseSummary | null>(null);
+  const [syncHouse, setSyncHouse] = useState<HouseSummary | null>(null);
   const seasons = usePropertyRatePeriods(propertyId);
 
   const toWrite = (): HouseWrite => ({
@@ -187,6 +189,14 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
                   >
                     Seasonal rates
                   </Button>
+                  <Button
+                    size="small"
+                    onClick={(): void => {
+                      setSyncHouse(house);
+                    }}
+                  >
+                    Calendar sync
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -197,6 +207,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
       <Button variant="contained" onClick={openCreate}>
         Add a stay
       </Button>
+      {syncHouse === null ? null : <HouseCalendarSyncDialog open house={syncHouse} onClose={(): void => setSyncHouse(null)} />}
       <HouseRatePeriodsDialog
         open={ratesHouse !== null}
         house={ratesHouse}

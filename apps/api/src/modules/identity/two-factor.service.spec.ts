@@ -34,6 +34,9 @@ class FakeStore {
   public challenges = new Map<string, { id: string; staffUserId: string; organizationId: string; failed: number; expiresAt: Date }>();
   public members = new Map<string, string>([[ME, ORG], [OTHER, 'other-org']]);
 
+  /** The real repository runs the function as one transaction; here it simply runs it with a stand-in client. */
+  public runAtomically = <T>(fn: (client: unknown) => Promise<T>): Promise<T> => fn({ name: 'unit-client' });
+
   public findState = jest.fn((id: string): Promise<TwoFactorState | null> => {
     const s = this.states.get(id);
     return Promise.resolve(s === undefined ? null : { secretEncrypted: s.secretEncrypted, enabledAt: s.enabledAt, lastUsedStep: s.lastUsedStep, recoveryCodeHashes: [...s.hashes] });
@@ -129,6 +132,8 @@ class FakeStore {
 describe('TwoFactorService', () => {
   const store = new FakeStore();
   const audits: AuditEntry[] = [];
+  /** Makes the in-transaction audit write fail, to prove the action does not survive without its row. */
+  let auditFails = false;
   const logs: string[] = [];
   const assertAllowed = jest.fn<Promise<void>, [string, string | undefined]>();
   const recordFailure = jest.fn<Promise<void>, [string | null, string | undefined]>();
@@ -164,6 +169,7 @@ describe('TwoFactorService', () => {
     store.states.clear();
     store.challenges.clear();
     audits.length = 0;
+    auditFails = false;
     logs.length = 0;
     for (const level of ['log', 'warn', 'error'] as const) {
       jest.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]): void => {
@@ -195,6 +201,13 @@ describe('TwoFactorService', () => {
             recordBy: (actor: AuditActor, action: string, details: Partial<AuditEntry> = {}): Promise<boolean> => {
               audits.push({ ...details, organizationId: actor.organizationId, staffUserId: actor.staffUserId, action });
               return Promise.resolve(true);
+            },
+            recordInTransaction: (_client: unknown, actor: AuditActor, action: string, details: Partial<AuditEntry> = {}): Promise<void> => {
+              if (auditFails) {
+                return Promise.reject(new Error('audit insert failed'));
+              }
+              audits.push({ ...details, organizationId: actor.organizationId, staffUserId: actor.staffUserId, action });
+              return Promise.resolve();
             },
             hashIp: (ip: string): string => `ip:${ip}`,
           },
@@ -508,6 +521,13 @@ describe('TwoFactorService', () => {
       await expect(service.completeChallenge(challengeToken, old[0] ?? '', CTX)).rejects.toMatchObject({ response: { code: 'TWO_FACTOR_CODE_INVALID' } });
     });
 
+    it('regenerating fails as a whole when its audit row cannot be written (the transaction rolls the new codes back)', async () => {
+      await enrolled();
+      auditFails = true;
+
+      await expect(service.regenerateRecoveryCodes(STAFF, PASSWORD, codeNow(ME, 1), CTX)).rejects.toThrow('audit insert failed');
+    });
+
     it('regenerating with a wrong password or wrong code changes nothing', async () => {
       await enrolled();
       const before = [...(store.states.get(ME)?.hashes ?? [])];
@@ -532,6 +552,15 @@ describe('TwoFactorService', () => {
     });
   });
 
+  describe('enable', () => {
+    it('fails as a whole when the audit row cannot be written, so two-factor is not switched on without its record', async () => {
+      await service.setup(STAFF, PASSWORD, CTX);
+      auditFails = true;
+
+      await expect(service.enable(STAFF, PASSWORD, codeNow(ME), CTX, TOKEN)).rejects.toThrow('audit insert failed');
+    });
+  });
+
   describe('disable', () => {
     it('needs the password AND a valid code, then removes everything and audits it', async () => {
       await enrolled();
@@ -542,6 +571,13 @@ describe('TwoFactorService', () => {
       expect(store.states.has(ME)).toBe(false);
       expect(store.challenges.size).toBe(0);
       expect(audits.at(-1)).toMatchObject({ action: 'auth.two_factor_disabled', targetId: ME });
+    });
+
+    it('fails as a whole when the audit row cannot be written, so two-factor is not removed without its record', async () => {
+      await enrolled();
+      auditFails = true;
+
+      await expect(service.disable(STAFF, PASSWORD, codeNow(ME, 1), CTX, TOKEN)).rejects.toThrow('audit insert failed');
     });
 
     it('signs the person out everywhere else, keeping the session that made the change, and audits the count', async () => {

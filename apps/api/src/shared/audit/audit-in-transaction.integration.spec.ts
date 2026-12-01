@@ -8,7 +8,10 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import { BadRequestException, Controller, Headers, Post, type INestApplication } from '@nestjs/common';
+import { APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
 import { Client, Pool } from 'pg';
 import { BookingsRepository } from '../../modules/bookings/bookings.repository';
 import { StaffNotesRepository } from '../../modules/bookings/staff-notes.repository';
@@ -17,8 +20,10 @@ import { urlWithCredentials } from '../database/database-urls';
 import { DatabaseService } from '../database/database.service';
 import { applyPendingMigrations, poolExecutor } from '../database/migration-files';
 import { buildRoleStatements, roleOptionsFromEnv, type RoleSetupOptions } from '../database/roles';
+import { AuditInterceptor } from './audit.interceptor';
 import { AuditRepository } from './audit.repository';
 import { AuditService } from './audit.service';
+import { Audited } from './audited.decorator';
 
 const adminUrl = process.env.DATABASE_ADMIN_URL?.trim() ?? '';
 const suite = adminUrl === '' ? describe.skip : describe;
@@ -33,6 +38,76 @@ const PROPERTY = '22222222-2222-2222-2222-222222222221';
 const HOUSE = '33333333-3333-3333-3333-333333333331';
 const MISSING_ORG = '99999999-9999-9999-9999-999999999999';
 
+/**
+ * A stand-in for the real @Audited routes: it touches one staff_users row (the app role may update it) the way the real services touch
+ * their tables, through DatabaseService only. The real interceptor wraps it, so this proves the generic unit of work.
+ */
+let routeDatabase: DatabaseService;
+let routeAudit: AuditService;
+let lateQuery: Promise<unknown> | null = null;
+const rename = (name: string): Promise<unknown> =>
+  routeDatabase.query("UPDATE staff_users SET full_name = $1 WHERE email = 'uma.unit@example.com'", [name]);
+
+@Controller('t')
+class UnitOfWorkRoutes {
+  @Post('ok')
+  @Audited({ action: 'test.unit_ok', targetType: 'staff_user' })
+  public async ok(): Promise<{ status: 'ok'; data: null }> {
+    await rename('Renamed by ok');
+    return { status: 'ok', data: null };
+  }
+
+  @Post('fail-after-write')
+  @Audited({ action: 'test.unit_fail', targetType: 'staff_user' })
+  public async failAfterWrite(): Promise<never> {
+    await rename('Renamed then refused');
+    throw new BadRequestException({ message: 'refused', code: 'REFUSED' });
+  }
+
+  @Post('audit-fails')
+  @Audited({ action: 'test.unit_audit_fails', targetType: 'staff_user' })
+  public async auditFails(): Promise<{ status: 'ok'; data: null }> {
+    await rename('Renamed but audit fails');
+    return { status: 'ok', data: null };
+  }
+
+  @Post('savepoints')
+  @Audited({ action: 'test.unit_savepoints', targetType: 'staff_user' })
+  public async savepoints(): Promise<{ status: 'ok'; data: null }> {
+    // A service that opens its own transaction and rolls it back: only its own part goes.
+    await routeDatabase.withClient(async (client) => {
+      await client.query('BEGIN');
+      await client.query("UPDATE staff_users SET full_name = 'Inner part' WHERE email = 'uma.unit@example.com'");
+      await client.query('ROLLBACK');
+    });
+    // A service that commits its own transaction: kept, with the rest of the action.
+    await routeDatabase.withTransaction(async (client) => {
+      await client.query("UPDATE staff_users SET full_name = 'Inner committed' WHERE email = 'uma.unit@example.com'");
+    });
+    return { status: 'ok', data: null };
+  }
+
+  @Post('refused-attempt')
+  @Audited({ action: 'test.unit_refused', targetType: 'staff_user' })
+  public async refusedAttempt(@Headers('x-org') org: string): Promise<never> {
+    await rename('Renamed then refused');
+    // The best-effort log of a refused attempt must survive the rollback of the action.
+    await routeAudit.record({ organizationId: org, staffUserId: null, action: 'test.refused_attempt_logged' });
+    throw new BadRequestException({ message: 'refused', code: 'REFUSED' });
+  }
+
+  @Post('late')
+  @Audited({ action: 'test.unit_late', targetType: 'staff_user' })
+  public late(): { status: 'ok'; data: null } {
+    // Work that outlives the action must go back to the normal pool, not to the connection the action gave back.
+    setTimeout(() => {
+      lateQuery = routeDatabase.query('SELECT 1 AS one');
+    }, 60);
+    return { status: 'ok', data: null };
+  }
+}
+
+
 const userOf = (url: string): string => decodeURIComponent(new URL(url).username);
 const passwordOf = (url: string): string => decodeURIComponent(new URL(url).password);
 
@@ -46,6 +121,8 @@ suite('audit rows are saved in the same transaction as the action (real Postgres
   let team: TeamRepository;
   let staffId = '';
   let night = 0;
+  let app: INestApplication;
+  let baseUrl = '';
 
   async function pendingBooking(): Promise<string> {
     night += 3;
@@ -89,10 +166,45 @@ suite('audit rows are saved in the same transaction as the action (real Postgres
       `INSERT INTO staff_users (organization_id, full_name, email, password_hash, role) VALUES ($1, 'Eve Employee', 'eve.employee@example.com', 'x:y', 'employee')`,
       [ORG],
     );
+
+    await admin.query(
+      `INSERT INTO staff_users (organization_id, full_name, email, password_hash, role) VALUES ($1, 'Uma Unit', 'uma.unit@example.com', 'x:y', 'employee')`,
+      [ORG],
+    );
+
+    // A small Nest app with the REAL interceptor, so the test goes through the same path as every @Audited route.
+    routeDatabase = database;
+    routeAudit = audit;
+    const moduleRef = await Test.createTestingModule({
+      controllers: [UnitOfWorkRoutes],
+      providers: [
+        Reflector,
+        { provide: DatabaseService, useValue: database },
+        { provide: AuditService, useValue: audit },
+        { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    // The signed-in person, as the staff guard would set it (x-org chooses the organization to break the audit row).
+    app.use((request: { staff?: unknown; headers: Record<string, string | undefined> }, _response: unknown, next: () => void): void => {
+      request.staff = {
+        id: staffId,
+        organizationId: request.headers['x-org'] ?? ORG,
+        fullName: 'Ada Admin',
+        email: 'ada.admin@example.com',
+        role: 'admin',
+        organizationName: 'Humphreys',
+        canManageRefunds: true,
+      };
+      next();
+    });
+    await app.listen(0);
+    baseUrl = await app.getUrl();
   });
 
   afterAll(async () => {
-    await database.onModuleDestroy();
+    // Closing the app also closes the database service it was given.
+    await app.close();
     await admin.end();
     const maintenance = new Client({ connectionString: urlWithCredentials(adminUrl, userOf(adminUrl), passwordOf(adminUrl), 'postgres') });
     await maintenance.connect();
@@ -101,6 +213,80 @@ suite('audit rows are saved in the same transaction as the action (real Postgres
       await maintenance.query(`DROP ROLE IF EXISTS ${role}`);
     }
     await maintenance.end();
+  });
+
+  describe('every @Audited route runs in one transaction (the real interceptor, through a small Nest app)', () => {
+    const post = (path: string, headers: Record<string, string> = {}): Promise<Response> => fetch(`${baseUrl}/t/${path}`, { method: 'POST', headers });
+    const evesName = async (): Promise<string> =>
+      (await admin.query<{ full_name: string }>("SELECT full_name FROM staff_users WHERE email = 'uma.unit@example.com'")).rows[0]?.full_name ?? '';
+
+    it('saves the change and its audit row together', async () => {
+      const before = await auditRows('test.unit_ok');
+
+      const response = await post('ok');
+
+      expect(response.status).toBe(201);
+      expect(await evesName()).toBe('Renamed by ok');
+      expect(await auditRows('test.unit_ok')).toBe(before + 1);
+    });
+
+    it('leaves nothing behind when the action is refused after it already wrote something', async () => {
+      await rename('Before refusal');
+      const before = await auditRows('test.unit_fail');
+
+      const response = await post('fail-after-write');
+
+      expect(response.status).toBe(400);
+      expect(await evesName()).toBe('Before refusal');
+      expect(await auditRows('test.unit_fail')).toBe(before);
+    });
+
+    it('rolls the change back and fails the request when the audit row cannot be written', async () => {
+      await rename('Before audit failure');
+      const before = await auditRows('test.unit_audit_fails');
+
+      const response = await post('audit-fails', { 'x-org': MISSING_ORG });
+
+      expect(response.status).toBe(500);
+      expect(await evesName()).toBe('Before audit failure');
+      expect(await auditRows('test.unit_audit_fails')).toBe(before);
+    });
+
+    it('lets a service keep its own transactions as savepoints: its rollback undoes only its part, its commit stays', async () => {
+      await rename('Before savepoints');
+
+      const response = await post('savepoints');
+
+      expect(response.status).toBe(201);
+      expect(await evesName()).toBe('Inner committed');
+    });
+
+    it('keeps a best-effort log row of a refused attempt even though the action rolls back', async () => {
+      await rename('Before refused attempt');
+      const before = await auditRows('test.refused_attempt_logged');
+
+      const response = await post('refused-attempt', { 'x-org': ORG });
+
+      expect(response.status).toBe(400);
+      expect(await evesName()).toBe('Before refused attempt');
+      expect(await auditRows('test.refused_attempt_logged')).toBe(before + 1);
+      expect(await auditRows('test.unit_refused')).toBe(0);
+    });
+
+    it('sends work that outlives the action back to the normal pool', async () => {
+      lateQuery = null;
+
+      await post('late');
+      await new Promise<void>((resolve) => setTimeout(resolve, 200));
+
+      expect(lateQuery).not.toBeNull();
+      await expect(lateQuery).resolves.toMatchObject({ rows: [{ one: 1 }] });
+    });
+
+    it('does not hold connections: many requests in a row all finish (the unit gives its connection back)', async () => {
+      const responses = await Promise.all(Array.from({ length: 12 }, () => post('ok')));
+      expect(responses.map((response) => response.status)).toEqual(Array.from({ length: 12 }, () => 201));
+    });
   });
 
   describe('mark paid', () => {

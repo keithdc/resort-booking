@@ -87,18 +87,26 @@ export class TeamService {
       throw this.emailTaken();
     }
     const passwordHash = await hashPassword(input.password);
-    let account: StaffAccount;
-    try {
-      account = await this.team.registerWorkspace({ organizationName, fullName, email, passwordHash });
-    } catch (error: unknown) {
-      if (isUniqueViolation(error)) {
-        throw this.emailTaken();
+    // The workspace, its first admin, their session and the audit row are ONE transaction (docs/13 Round 8): no
+    // workspace without a record of who made it, and nothing left behind when a step fails.
+    const { account, session } = await this.team.runAtomically(async (client): Promise<{ account: StaffAccount; session: StaffSessionResult }> => {
+      let created: StaffAccount;
+      try {
+        created = await this.team.registerWorkspace({ organizationName, fullName, email, passwordHash });
+      } catch (error: unknown) {
+        if (isUniqueViolation(error)) {
+          throw this.emailTaken();
+        }
+        throw error;
       }
-      throw error;
-    }
-    const session = await this.identity.startSession(account, context);
+      const opened = await this.identity.startSession(created, context);
+      await this.audit.recordInTransaction(client, this.actorOf(created, context), 'auth.register', {
+        targetType: 'organization',
+        targetId: created.organizationId,
+      });
+      return { account: created, session: opened };
+    });
     this.logger.log(`register staff=${account.id} org=${account.organizationId} req=${context.requestId ?? 'none'}`);
-    await this.audit.recordBy(this.actorOf(account, context), 'auth.register', { targetType: 'organization', targetId: account.organizationId });
     return session;
   }
 
@@ -254,29 +262,35 @@ export class TeamService {
     const passwordHash = await hashPassword(input.password);
     // A reset link only sets a password: it never renames an existing member, whatever the body says.
     const trimmed = invite.staffUserId === null ? input.fullName?.trim() : undefined;
-    let used: Awaited<ReturnType<TeamRepository['acceptInvite']>>;
-    try {
-      used = await this.team.acceptInvite({
-        tokenHash: hashSessionToken(input.token),
-        passwordHash,
-        fullName: trimmed === undefined || trimmed.length < 2 ? null : trimmed,
-        now: new Date(),
-      });
-    } catch (error: unknown) {
-      if (isUniqueViolation(error)) {
-        throw this.emailTaken();
+    // Using the link, the new session and the audit row are ONE transaction (docs/13 Round 8): a link is never spent
+    // without its record, and a failure leaves the link usable.
+    return this.team.runAtomically(async (client): Promise<StaffSessionResult> => {
+      let used: Awaited<ReturnType<TeamRepository['acceptInvite']>>;
+      try {
+        used = await this.team.acceptInvite({
+          tokenHash: hashSessionToken(input.token),
+          passwordHash,
+          fullName: trimmed === undefined || trimmed.length < 2 ? null : trimmed,
+          now: new Date(),
+        });
+      } catch (error: unknown) {
+        if (isUniqueViolation(error)) {
+          throw this.emailTaken();
+        }
+        throw error;
       }
-      throw error;
-    }
-    if (used === null) {
-      throw this.invalidInvite();
-    }
-    const session = await this.identity.startSession(used.account, context);
-    await this.audit.recordBy(this.actorOf(used.account, context), used.reset ? 'auth.access_reset_completed' : 'team.invite_accepted', {
-      targetType: 'staff_invite',
-      targetId: used.inviteId,
+      if (used === null) {
+        throw this.invalidInvite();
+      }
+      const session = await this.identity.startSession(used.account, context);
+      await this.audit.recordInTransaction(
+        client,
+        this.actorOf(used.account, context),
+        used.reset ? 'auth.access_reset_completed' : 'team.invite_accepted',
+        { targetType: 'staff_invite', targetId: used.inviteId },
+      );
+      return session;
     });
-    return session;
   }
 
   private async issue(

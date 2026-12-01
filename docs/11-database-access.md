@@ -166,6 +166,16 @@ creates later is readable and writable by `resort_app` straight away, and its se
 in code: `schema_migrations` is locked down after every migration run (`lockdownMigrationTable`), and the read-only role gets only
 the `report_*` views listed above (re-run `db:setup-roles` after adding one).
 
+### Calendar sync tables (migration 047)
+
+`stay_calendar_links` holds the import links of the stays, with the address ENCRYPTED (`url_encrypted`, AES-256-GCM with
+`CALENDAR_SECRET_KEY`, the stay's id as authenticated data). The app role reads and writes it; the **read-only role cannot
+read it** (it only reads the reporting views and a short list of base tables), so even a leaked read-only login never sees a
+ciphertext. A link is keyed to its stay, property and organization together (`stay_calendar_links_house_fk`), so a link
+cannot sit under another workspace. Imported blocks (`inventory_blocks.calendar_link_id`) are only ever inserted, moved or
+released (an UPDATE) by the sync: it never deletes a booking, and the CHECK `inventory_blocks_imported_is_channel_block`
+refuses a link on anything but a calendar block with another site as its source.
+
 ## Not done yet: row-level security
 
 Almost every table carries `organization_id`, so Postgres row-level security would be a second wall between organizations

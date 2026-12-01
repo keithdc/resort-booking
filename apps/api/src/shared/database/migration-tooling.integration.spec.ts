@@ -129,7 +129,7 @@ suite('migration tooling and migrations 035/036 (real Postgres, throwaway databa
 
     const left = await admin.query("SELECT to_regclass('should_not_survive') AS t, (SELECT count(*)::int FROM schema_migrations WHERE id = '990_broken.sql') AS ledger");
     expect(left.rows[0]).toEqual({ t: null, ledger: 0 });
-    const lock = await admin.query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND granted");
+    const lock = await admin.query("SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())");
     expect(lock.rows[0]).toEqual({ n: 0 });
   });
 

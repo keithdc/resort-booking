@@ -112,6 +112,8 @@ export function withReportDefaults(report: RawStaffReport): StaffReport {
       unpaidAtHotelCents: 0,
       unpaidAtHotelArrivalsNext7DaysCount: 0,
       unpaidAtHotelPastCount: 0,
+      calendarProblemCount: 0,
+      calendarClashCount: 0,
       ...report.attention,
     },
     previous: {

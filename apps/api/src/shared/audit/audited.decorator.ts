@@ -20,6 +20,12 @@ export interface AuditDetailsInput {
 export interface AuditedOptions {
   /** e.g. "discount.created". */
   action: string;
+  /**
+   * Default true: the action and its audit row are ONE transaction (saved together or not at all). Set false only
+   * for a route that cannot be atomic, such as one that waits for the payment provider; its row is written after
+   * success and a failure of the log never fails the response.
+   */
+  atomic?: boolean;
   /** e.g. "discount". */
   targetType: string;
   /** The route parameter that names the thing acted on (e.g. "discountId"). */

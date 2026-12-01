@@ -13,18 +13,22 @@ import { RedisService } from '../redis/redis.service';
 import { clientIp } from './client-ip';
 
 /** Which budget a route draws from. Every bucket counts per client network (see `clientIp`). */
-export type PublicBucket = 'read' | 'payment';
+export type PublicBucket = 'read' | 'payment' | 'calendar';
 
 /** Cheap public reads (property pages, offers, extras, a hold): about 5 per second per network. Env PUBLIC_READ_LIMIT / PUBLIC_READ_WINDOW_SECONDS. */
 export const PUBLIC_READ_DEFAULT: LimitSetting = { limit: 300, windowSeconds: 60 };
 /** Starting or settling a payment: a guest retries a card a few times, never 30 in ten minutes. Env PUBLIC_PAYMENT_LIMIT / PUBLIC_PAYMENT_WINDOW_SECONDS. */
 export const PUBLIC_PAYMENT_DEFAULT: LimitSetting = { limit: 30, windowSeconds: 600 };
 
+/** A calendar feed read by another site (they poll every few minutes; a few sites may share one network). Env PUBLIC_CALENDAR_LIMIT / PUBLIC_CALENDAR_WINDOW_SECONDS. */
+export const PUBLIC_CALENDAR_DEFAULT: LimitSetting = { limit: 60, windowSeconds: 60 };
+
 const BUCKET_METADATA = 'public-rate-limit-bucket';
 
 const MESSAGES: Readonly<Record<PublicBucket, { code: string; message: string }>> = {
   read: { code: 'PUBLIC_RATE_LIMITED', message: 'Too many requests. Please slow down and try again in a moment.' },
   payment: { code: 'PAYMENT_RATE_LIMITED', message: 'Too many payment attempts. Please wait a few minutes and try again.' },
+  calendar: { code: 'CALENDAR_RATE_LIMITED', message: 'Too many requests. Please slow down.' },
 };
 
 /**
@@ -45,6 +49,7 @@ export class PublicRateLimitGuard implements CanActivate {
     this.settings = {
       read: limitSettingFromConfig(config, 'PUBLIC_READ', PUBLIC_READ_DEFAULT),
       payment: limitSettingFromConfig(config, 'PUBLIC_PAYMENT', PUBLIC_PAYMENT_DEFAULT),
+      calendar: limitSettingFromConfig(config, 'PUBLIC_CALENDAR', PUBLIC_CALENDAR_DEFAULT),
     };
   }
 

@@ -17,7 +17,8 @@ export type TenantResource =
   | 'booking'
   | 'refund'
   | 'staffUser'
-  | 'staffInvite';
+  | 'staffInvite'
+  | 'calendarLink';
 
 /** Where in the request the id comes from. */
 export type TenantSource = 'param' | 'query' | 'body';

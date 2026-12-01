@@ -61,6 +61,14 @@ export class TwoFactorRepository {
         };
   }
 
+  /**
+   * Runs `fn` as ONE transaction (every query it makes through the database service, and the audit row written with the
+   * client it gets, are saved together or not at all). Failed-attempt counters and replay guards stay outside it.
+   */
+  public runAtomically<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    return this.database.runInUnitOfWork(fn);
+  }
+
   /** True when two-factor is switched on (a pending setup does not count). */
   public async isEnabled(staffUserId: string): Promise<boolean> {
     const result = await this.database.query<{ enabled: boolean }>(
@@ -112,25 +120,31 @@ export class TwoFactorRepository {
 
   /** Records a TOTP step as used. False when that step (or a newer one) was already accepted: a replay. */
   public async acceptStep(staffUserId: string, step: number): Promise<boolean> {
-    const result = await this.database.query(
-      `
+    // Outside the action's transaction: a code is used up even when the action it unlocked is refused later.
+    const result = await this.database.outsideUnitOfWork(() =>
+      this.database.query(
+        `
       UPDATE staff_two_factor SET last_used_step = $2, updated_at = now()
       WHERE staff_user_id = $1 AND enabled_at IS NOT NULL AND (last_used_step IS NULL OR last_used_step < $2)
       `,
-      [staffUserId, step],
+        [staffUserId, step],
+      ),
     );
     return (result.rowCount ?? 0) > 0;
   }
 
   /** Removes one recovery code by its hash. False when it is not (or no longer) there: single use. */
   public async consumeRecoveryCode(staffUserId: string, codeHash: string): Promise<boolean> {
-    const result = await this.database.query(
-      `
+    // Outside the action's transaction: a recovery code is spent even when the action it unlocked is refused later.
+    const result = await this.database.outsideUnitOfWork(() =>
+      this.database.query(
+        `
       UPDATE staff_two_factor
       SET recovery_code_hashes = array_remove(recovery_code_hashes, $2::text), updated_at = now()
       WHERE staff_user_id = $1 AND enabled_at IS NOT NULL AND $2::text = ANY(recovery_code_hashes)
       `,
-      [staffUserId, codeHash],
+        [staffUserId, codeHash],
+      ),
     );
     return (result.rowCount ?? 0) > 0;
   }
@@ -216,9 +230,12 @@ export class TwoFactorRepository {
 
   /** Counts a wrong code and returns the total so far. */
   public async recordChallengeFailure(challengeId: string): Promise<number> {
-    const result = await this.database.query<{ failed_attempts: number }>(
-      'UPDATE staff_two_factor_challenges SET failed_attempts = failed_attempts + 1 WHERE id = $1 RETURNING failed_attempts',
-      [challengeId],
+    // Outside the action's transaction: a wrong guess is counted even when the surrounding action is rolled back.
+    const result = await this.database.outsideUnitOfWork(() =>
+      this.database.query<{ failed_attempts: number }>(
+        'UPDATE staff_two_factor_challenges SET failed_attempts = failed_attempts + 1 WHERE id = $1 RETURNING failed_attempts',
+        [challengeId],
+      ),
     );
     return result.rows[0]?.failed_attempts ?? 0;
   }

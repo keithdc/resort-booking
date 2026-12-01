@@ -154,7 +154,28 @@ describe('staff calendar lanes', (): void => {
       rebookCount: 1,
       cancelledCount: 1,
       pendingCount: 0,
+      blockedCount: 0,
     });
+  });
+
+  it('counts nights another site holds (an imported block) on their own, never as a booking, and ignores a released one', (): void => {
+    const block = (id: string, status: StaffReservation['status']): StaffReservation => ({
+      ...stubStay('p1'),
+      id,
+      kind: 'block',
+      status,
+      checkIn: '2026-09-14',
+      checkOut: '2026-09-16',
+      blockLabel: 'Airbnb',
+      reference: '',
+    });
+    const stays = [block('a', 'active'), block('b', 'released'), { ...stubStay('p1'), id: 'real', checkIn: '2026-09-14', checkOut: '2026-09-16' }];
+
+    expect(calendarDayCounts(stays, '2026-09-14')).toMatchObject({ bookingCount: 1, blockedCount: 1, cancelledCount: 0, pendingCount: 0 });
+    expect(classifyCalendarLane(block('a', 'active'))).toBe('blocked');
+    expect(classifyCalendarLane(block('b', 'released'))).toBeNull();
+    // Listed after the real bookings of the day.
+    expect(sortCalendarDayStays(stays).map((stay) => stay.id)).toEqual(['real', 'a']);
   });
 
   it('does not treat a cancelled rebook as a live rebook', (): void => {

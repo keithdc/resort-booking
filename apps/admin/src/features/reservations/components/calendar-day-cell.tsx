@@ -20,7 +20,7 @@ interface CalendarDayCellProps {
   onSelect: (date: string) => void;
 }
 
-type PillTone = 'success' | 'info' | 'warning' | 'error';
+type PillTone = 'success' | 'info' | 'warning' | 'error' | 'secondary';
 
 interface LanePillProps {
   tone: PillTone;

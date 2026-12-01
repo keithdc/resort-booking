@@ -197,7 +197,7 @@ export class StaffBookingsController {
   /** Asks the payment provider to send a failed refund again. Needs money access (an admin, or an employee with refund access). */
   @Post('refunds/:id/retry')
   @RequireMoneyAccess()
-  @Audited({ action: 'refund.retried', targetType: 'refund', targetParam: 'id', details: refundActionAuditDetails })
+  @Audited({ action: 'refund.retried', targetType: 'refund', targetParam: 'id', atomic: false, details: refundActionAuditDetails })
   @HttpCode(200)
   @TenantScoped({ resource: 'refund', from: 'param', key: 'id' })
   public async retry(@Param('id', ParseUuidLikePipe) id: string, @Req() request: StaffRequest): Promise<ApiOkBody<StaffRefund>> {

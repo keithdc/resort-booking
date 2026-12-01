@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildAttentionItems } from './attention-items';
 
-const ZERO = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0 };
+const ZERO = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 };
 
 describe('buildAttentionItems', () => {
   it('is empty when nothing needs a person', () => {
@@ -38,7 +38,7 @@ describe('buildAttentionItems', () => {
 
   it('lists the bookings unpaid at the hotel with what is to collect, who arrives soon and who already passed check-in', () => {
     const [unpaid] = buildAttentionItems(
-      { ...ZERO, unpaidAtHotelCount: 3, unpaidAtHotelCents: 240000, unpaidAtHotelArrivalsNext7DaysCount: 2, unpaidAtHotelPastCount: 1 },
+      { ...ZERO, unpaidAtHotelCount: 3, unpaidAtHotelCents: 240000, unpaidAtHotelArrivalsNext7DaysCount: 2, unpaidAtHotelPastCount: 1, calendarProblemCount: 0, calendarClashCount: 0 },
       'EUR',
     );
 
@@ -60,5 +60,20 @@ describe('buildAttentionItems', () => {
     const [refunds] = buildAttentionItems({ ...ZERO, refundsToPayCount: 2, refundsToPayCents: 15000 }, 'EUR');
     expect(refunds?.detail).toContain('150');
     expect(refunds?.detail).toContain('to send back');
+  });
+});
+
+describe('calendar items', () => {
+  const base = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 };
+
+  it('says nothing when every calendar link is fine and nothing clashes', () => {
+    expect(buildAttentionItems(base, 'EUR')).toEqual([]);
+  });
+
+  it('lists clashes with another site and links that cannot be read, each pointing at the properties page', () => {
+    const items = buildAttentionItems({ ...base, calendarClashCount: 2, calendarProblemCount: 1 }, 'EUR');
+    expect(items.map((item) => item.key)).toEqual(['calendarClashes', 'calendarProblems']);
+    expect(items[0]).toMatchObject({ text: '2 night ranges clash with another site', href: '/properties' });
+    expect(items[1]).toMatchObject({ text: '1 calendar link cannot be read', href: '/properties' });
   });
 });

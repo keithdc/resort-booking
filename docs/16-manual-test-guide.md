@@ -237,6 +237,31 @@ Property page, Discounts. Use test data only. Restart the API first so migration
 10. **Long lists.** With more than 20 discounts the list shows 20 rows and a **Show 20 more** button (the last click says how many are left). Changing a filter starts again at 20. On a phone width the filters stack and the rows are cards.
 11. **Privacy (dry run).** `npm run privacy:erase-guest -w @resort-booking/api -- --email <the test email>` shows "coupon email keys cleared: 0" as a dry run and the real count with `--apply`; after applying, the same address can use the code again. Do this only with a test guest.
 
+## 20. Audit rows with every change (round 8)
+
+1. As an admin, change something small in each area: a property name, a stay, a rate period, a discount, a guest extra, the business settings, your profile name, and sign out another device. Open **Audit log**. **Expected:** one row for each, with your name, and the same wording as before.
+2. Turn two-step verification off and on again, and make new recovery codes. **Expected:** three rows (turned off, turned on, new recovery codes) and no secret or code anywhere in them.
+3. Make an invitation and open its link in a private window, set a password. **Expected:** the invite row, then "accepted an invitation" with the new person's name.
+4. Try a change that is refused (for example save a rate period that clashes with another, or change business bank details with a wrong password). **Expected:** the screen shows the refusal and there is NO audit row for the refused change. The wrong-password attempt may add a "wrong password" style row (that one is meant to stay).
+5. The automated proof is `npm run test:db` (real database, through a real Nest app): a change and its row exist together, a refused change leaves nothing, and a failing audit row undoes the change.
+
+## 21. Calendar sync with Airbnb and other sites
+
+You need an iCal address. Airbnb and Booking.com give one in the calendar settings of the listing ("Export calendar" or "iCal link"). To try without a real listing, use a public sample calendar file or export one of our own stays (step 7) and import it into a second stay.
+
+1. **Set the key.** In `apps/api/.env` the sync works without any setting in development (a built-in key is used with a warning). On a server set `CALENDAR_SECRET_KEY` (32 random bytes as 64 hex characters) and `API_PUBLIC_URL`, then restart the API. **Expected:** it starts; with a malformed key it refuses to start.
+2. **Open it.** Properties, Stays, the **Calendar sync** button on a stay. **Expected:** two sections, "Get bookings from other sites" and (admin only) "Send our bookings to other sites". As an employee: only the first, read-only, with "Only an admin can change it".
+3. **Refusals.** Try `http://example.com/a.ics`, `https://localhost/a.ics`, `https://127.0.0.1/a.ics`, `https://169.254.169.254/latest/meta-data/` and the address of an ordinary web page. **Expected:** each is refused with a plain sentence ("must start with https://", "private network", "not a calendar") and **nothing is saved**.
+4. **Add a link.** Paste a real calendar address, keep the name, **Add and check**. **Expected:** "Found N busy ranges: M new." The link shows "Working", "Read just now · N busy ranges" and the address only as the site plus the last 4 characters. Reload the page: the full address is never shown anywhere.
+5. **The nights are blocked.** Open the calendar for those dates. **Expected:** a "N Blocked" pill on the days and, under the calendar, a row "Blocked by Airbnb" with no guest, price or reference. On the guest site those nights cannot be booked.
+6. **A booking wins.** Make a booking here (New booking) on nights that the other calendar also marks busy, then press **Check now**. **Expected:** the booking is untouched, the link says "a booking made here already holds them" with the dates, and Reports shows "Calendar clashes" under Needs your attention.
+7. **Our own calendar.** Copy "Our calendar link". Open it in a browser. **Expected:** a calendar file listing only "Reserved" nights: no names, emails, prices or references. Add it to a second stay as an import link (or to a calendar app) and check it reads.
+8. **Make a new link.** Press it and confirm. **Expected:** the old address now answers "Not found" at once, the new one works.
+9. **Remove a link.** **Expected:** the confirmation says the nights are free again; after confirming, the "Blocked" rows are gone and those nights can be booked. Bookings are untouched.
+10. **A broken link.** Edit nothing: switch the other calendar off (or use a link that now answers 404) and press **Check now**. **Expected:** "Problem" with a plain sentence; the blocks stay; after 3 failed reads in a row Reports shows "calendar link cannot be read".
+11. **Audit log.** **Expected:** rows for adding, checking, removing and renewing, with who did it, and no address or label text.
+12. **Not verified without the real site:** how often Airbnb reads our link, and whether its calendar settings accept ours. Test once with the real listing and note how long a new booking takes to appear there.
+
 ## Automated checks you can trigger yourself
 
 Run from the repository root. Start Docker first (`npm run db:up`) for the database tests.

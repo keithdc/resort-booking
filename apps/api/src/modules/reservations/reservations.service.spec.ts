@@ -25,7 +25,7 @@ import { ReservationsService } from './reservations.service';
 const PROPERTY = 'property-1';
 const CATALOG_LAKE: HouseCatalogRow = { houseId: 'house', houseName: 'Lake Chalet', propertyId: PROPERTY, propertyName: 'Alpine Lake', currencyCode: 'EUR' };
 const CATALOG_BARN: HouseCatalogRow = { houseId: 'barn', houseName: 'Old Barn', propertyId: PROPERTY, propertyName: 'Alpine Lake', currencyCode: 'EUR' };
-const NO_ATTENTION: ReportAttention = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0 };
+const NO_ATTENTION: ReportAttention = { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 };
 
 function property(): PropertyDetail {
   return {
@@ -431,7 +431,7 @@ describe('ReservationsService passes the caller organization to every staff read
     cancellationsByReason.mockResolvedValue([]);
     cancellationRefunds.mockResolvedValue([]);
     discountUsage.mockResolvedValue([]);
-    attention.mockResolvedValue({ unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0 });
+    attention.mockResolvedValue({ unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 });
     const moduleRef = await Test.createTestingModule({
       providers: [
         ReservationsService,

@@ -141,7 +141,7 @@ export function overlapNights(
 
 export type PipelineBucket = 'confirmed' | 'pending_payment' | 'cancelled' | 'expired' | 'other';
 
-export type CalendarLane = 'booking' | 'rebook' | 'cancelled' | 'pending';
+export type CalendarLane = 'booking' | 'rebook' | 'cancelled' | 'pending' | 'blocked';
 
 const DEFAULT_AS_OF_TIME_ZONE = 'Europe/Paris';
 
@@ -212,12 +212,17 @@ const LANE_ORDER: Record<CalendarLane, number> = {
   rebook: 1,
   pending: 2,
   cancelled: 3,
+  blocked: 4,
 };
 
 /**
  * How a stay should appear on a staff calendar day (not inventory occupancy).
  */
 export function classifyCalendarLane(stay: StaffReservation): CalendarLane | null {
+  // Nights another site holds (an imported calendar block): shown on its own, never counted as a booking.
+  if (stay.kind === 'block') {
+    return stay.status === 'active' ? 'blocked' : null;
+  }
   if (stay.status === 'expired') {
     return null;
   }
@@ -244,6 +249,7 @@ export function calendarDayCounts(stays: StaffReservation[], date: string): Cale
   let rebookCount = 0;
   let cancelledCount = 0;
   let pendingCount = 0;
+  let blockedCount = 0;
   for (const stay of stays) {
     if (!stayOccupiesDate(stay.checkIn, stay.checkOut, date)) {
       continue;
@@ -257,9 +263,11 @@ export function calendarDayCounts(stays: StaffReservation[], date: string): Cale
       cancelledCount += 1;
     } else if (lane === 'pending') {
       pendingCount += 1;
+    } else if (lane === 'blocked') {
+      blockedCount += 1;
     }
   }
-  return { date, bookingCount, rebookCount, cancelledCount, pendingCount };
+  return { date, bookingCount, rebookCount, cancelledCount, pendingCount, blockedCount };
 }
 
 /**

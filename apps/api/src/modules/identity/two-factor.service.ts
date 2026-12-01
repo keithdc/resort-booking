@@ -126,21 +126,24 @@ export class TwoFactorService {
       throw await this.wrongCode(staff, context, 'enable');
     }
     const recoveryCodes = generateRecoveryCodes();
-    const activated = await this.store.activate(
-      staff.id,
-      step,
-      recoveryCodes.map((item): string => this.cipher.hashRecoveryCode(item, staff.id)),
-    );
-    if (!activated) {
-      throw new ConflictException({ message: 'Two-factor authentication is already on', code: 'TWO_FACTOR_ALREADY_ENABLED' });
-    }
-    await this.limiter.recordSuccess(staff.id);
-    const revoked = await this.identity.deleteSessionsExcept(staff.id, currentToken === '' ? null : hashSessionToken(currentToken));
-    await this.audit.recordBy(actorOf(staff, context), 'auth.two_factor_enabled', {
-      targetType: 'staff_user',
-      targetId: staff.id,
-      metadata: { otherSessionsRevoked: revoked },
+    // Turning it on, signing the other devices out and the audit row are ONE transaction (docs/13 Round 8).
+    await this.store.runAtomically(async (client): Promise<void> => {
+      const activated = await this.store.activate(
+        staff.id,
+        step,
+        recoveryCodes.map((item): string => this.cipher.hashRecoveryCode(item, staff.id)),
+      );
+      if (!activated) {
+        throw new ConflictException({ message: 'Two-factor authentication is already on', code: 'TWO_FACTOR_ALREADY_ENABLED' });
+      }
+      const revoked = await this.identity.deleteSessionsExcept(staff.id, currentToken === '' ? null : hashSessionToken(currentToken));
+      await this.audit.recordInTransaction(client, actorOf(staff, context), 'auth.two_factor_enabled', {
+        targetType: 'staff_user',
+        targetId: staff.id,
+        metadata: { otherSessionsRevoked: revoked },
+      });
     });
+    await this.limiter.recordSuccess(staff.id);
     return { recoveryCodes };
   }
 
@@ -150,12 +153,15 @@ export class TwoFactorService {
    */
   public async disable(staff: StaffAccount, password: string, code: string, context: TwoFactorContext, currentToken: string): Promise<void> {
     await this.proveBothFactors(staff, password, code, context, 'disable');
-    await this.store.remove(staff.id);
-    const revoked = await this.identity.deleteSessionsExcept(staff.id, currentToken === '' ? null : hashSessionToken(currentToken));
-    await this.audit.recordBy(actorOf(staff, context), 'auth.two_factor_disabled', {
-      targetType: 'staff_user',
-      targetId: staff.id,
-      metadata: { otherSessionsRevoked: revoked },
+    // Removing it, signing the other devices out and the audit row are ONE transaction (docs/13 Round 8).
+    await this.store.runAtomically(async (client): Promise<void> => {
+      await this.store.remove(staff.id);
+      const revoked = await this.identity.deleteSessionsExcept(staff.id, currentToken === '' ? null : hashSessionToken(currentToken));
+      await this.audit.recordInTransaction(client, actorOf(staff, context), 'auth.two_factor_disabled', {
+        targetType: 'staff_user',
+        targetId: staff.id,
+        metadata: { otherSessionsRevoked: revoked },
+      });
     });
   }
 
@@ -168,11 +174,13 @@ export class TwoFactorService {
   ): Promise<TwoFactorRecoveryCodes> {
     await this.proveBothFactors(staff, password, code, context, 'regenerate');
     const recoveryCodes = generateRecoveryCodes();
-    await this.store.replaceRecoveryCodes(
-      staff.id,
-      recoveryCodes.map((item): string => this.cipher.hashRecoveryCode(item, staff.id)),
-    );
-    await this.audit.recordBy(actorOf(staff, context), 'auth.recovery_codes_regenerated', { targetType: 'staff_user', targetId: staff.id });
+    await this.store.runAtomically(async (client): Promise<void> => {
+      await this.store.replaceRecoveryCodes(
+        staff.id,
+        recoveryCodes.map((item): string => this.cipher.hashRecoveryCode(item, staff.id)),
+      );
+      await this.audit.recordInTransaction(client, actorOf(staff, context), 'auth.recovery_codes_regenerated', { targetType: 'staff_user', targetId: staff.id });
+    });
     return { recoveryCodes };
   }
 

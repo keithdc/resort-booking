@@ -25,6 +25,8 @@ export type MetricKey =
   | 'toCollect'
   | 'arrivalsToday'
   | 'arrivalsNext7Days'
+  | 'calendarProblems'
+  | 'calendarClashes'
   | 'revenueShare'
   | 'paymentMethod'
   | 'discountGiven'
@@ -100,6 +102,14 @@ export const METRIC_DEFINITIONS: Record<MetricKey, MetricDefinition> = {
     label: 'To collect',
     definition:
       'The part of this period’s booked value that comes from pay-at-hotel bookings not marked as paid yet. It is not in “Paid by guests” or “Revenue” until someone marks the booking as paid.',
+  },
+  calendarProblems: {
+    label: 'Calendar links with a problem',
+    definition: 'Calendar links to another site (such as Airbnb) that could not be read several times in a row. Until they are fixed, nights booked on that site may be missing from this calendar. Counted as of today.',
+  },
+  calendarClashes: {
+    label: 'Calendar clashes',
+    definition: 'Nights another site shows as busy that overlap a booking made here. The booking here is kept and those nights are not blocked: check both bookings and cancel one. As of each link’s last read.',
   },
   arrivalsToday: {
     label: 'Arrivals today',

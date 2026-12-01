@@ -23,6 +23,7 @@ const OWNS_ONE: Record<TenantResource, string> = {
   refund: 'SELECT 1 FROM refunds WHERE id = $1::uuid AND organization_id = $2::uuid',
   staffUser: 'SELECT 1 FROM staff_users WHERE id = $1::uuid AND organization_id = $2::uuid',
   staffInvite: 'SELECT 1 FROM staff_invites WHERE id = $1::uuid AND organization_id = $2::uuid',
+  calendarLink: 'SELECT 1 FROM stay_calendar_links WHERE id = $1::uuid AND organization_id = $2::uuid',
 };
 
 const COUNT_OWNED: Record<TenantResource, string> = {
@@ -38,6 +39,7 @@ const COUNT_OWNED: Record<TenantResource, string> = {
   refund: 'SELECT count(*)::int AS n FROM refunds WHERE id = ANY($1::uuid[]) AND organization_id = $2::uuid',
   staffUser: 'SELECT count(*)::int AS n FROM staff_users WHERE id = ANY($1::uuid[]) AND organization_id = $2::uuid',
   staffInvite: 'SELECT count(*)::int AS n FROM staff_invites WHERE id = ANY($1::uuid[]) AND organization_id = $2::uuid',
+  calendarLink: 'SELECT count(*)::int AS n FROM stay_calendar_links WHERE id = ANY($1::uuid[]) AND organization_id = $2::uuid',
 };
 
 @Injectable()

@@ -119,6 +119,14 @@ export class TeamRepository {
     });
   }
 
+  /**
+   * Runs `fn` as ONE transaction (every query it makes through the database service, and the audit row written with the
+   * client it gets, are saved together or not at all).
+   */
+  public runAtomically<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    return this.database.runInUnitOfWork(fn);
+  }
+
   public async listMembers(organizationId: string, actorId: string): Promise<TeamMember[]> {
     const result = await this.database.query<MemberRow>(
       `SELECT ${MEMBER_COLUMNS} FROM staff_users WHERE organization_id = $1 ORDER BY active DESC, role ASC, lower(full_name) ASC`,

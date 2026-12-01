@@ -9,6 +9,7 @@
 import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import EventBusyOutlinedIcon from '@mui/icons-material/EventBusyOutlined';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import EventRepeatOutlinedIcon from '@mui/icons-material/EventRepeatOutlined';
 import HotelOutlinedIcon from '@mui/icons-material/HotelOutlined';
@@ -28,6 +29,7 @@ const ICONS: Record<StatusIconKey, ReactElement> = {
   hold: <HourglassTopOutlinedIcon />,
   cancelled: <CancelOutlinedIcon />,
   expired: <TimerOffOutlinedIcon />,
+  blocked: <EventBusyOutlinedIcon />,
   'refund-done': <TaskAltOutlinedIcon />,
   'refund-pending': <AccessTimeOutlinedIcon />,
   'refund-failed': <ErrorOutlineOutlinedIcon />,

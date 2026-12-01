@@ -7,12 +7,13 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { Observable, tap } from 'rxjs';
+import { from, lastValueFrom, Observable, tap } from 'rxjs';
+import { DatabaseService } from '../database/database.service';
 import { clientIp } from '../http/client-ip';
 import type { RequestWithId } from '../http/request-id';
 import type { StaffAccount } from '../roles/staff-role';
 import { AuditService } from './audit.service';
-import type { AuditChangeCarrier, AuditMetadata } from './audit.types';
+import type { AuditActor, AuditChangeCarrier, AuditEntry, AuditMetadata } from './audit.types';
 import { AUDITED, type AuditDetailsInput, type AuditedOptions } from './audited.decorator';
 
 interface AuditedRequest extends Request, AuditChangeCarrier {
@@ -24,11 +25,14 @@ export class AuditInterceptor implements NestInterceptor {
   public constructor(
     private readonly reflector: Reflector,
     private readonly audit: AuditService,
+    private readonly database: DatabaseService,
   ) {}
 
   /**
-   * Only routes with @Audited are touched. The row is written AFTER the handler succeeds (a refused or failed
-   * action is not a change) and never blocks or fails the response.
+   * Only routes with @Audited are touched. By default the whole action runs in ONE transaction that also holds its audit
+   * row (docs/13 R6-05, Round 8): the row and the change are saved together or not at all, and a refused or failed
+   * action leaves nothing behind. A route that cannot be atomic (`atomic: false`, e.g. a refund retry that waits for
+   * the payment provider) keeps the older behaviour: the row is written after success and never blocks the response.
    */
   public intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const options = this.reflector.get<AuditedOptions | undefined>(AUDITED, context.getHandler());
@@ -36,27 +40,47 @@ export class AuditInterceptor implements NestInterceptor {
       return next.handle();
     }
     const request = context.switchToHttp().getRequest<AuditedRequest & RequestWithId>();
-    return next.handle().pipe(
-      tap((result: unknown): void => {
+    if (options.atomic === false) {
+      return next.handle().pipe(
+        tap((result: unknown): void => {
+          const staff = request.staff;
+          if (staff === undefined) {
+            return;
+          }
+          // Fire and forget: the response never waits for the log, and a rejection must not become an unhandled one.
+          void this.audit.recordBy(actorOf(staff, request), options.action, this.rowOf(options, staff, request, result)).catch((): void => undefined);
+        }),
+      );
+    }
+    return from(
+      this.database.runInUnitOfWork(async (client): Promise<unknown> => {
+        const result = await lastValueFrom(next.handle(), { defaultValue: undefined });
         const staff = request.staff;
-        if (staff === undefined) {
-          return;
-        }
-        // Fire and forget: the response never waits for the log, and a rejection must not become an unhandled one.
-        void this.audit
-          .recordBy(
+        if (staff !== undefined) {
+          // Throws on failure: the action rolls back with it.
+          await this.audit.recordInTransaction(
+            client,
             { organizationId: staff.organizationId, staffUserId: staff.id, ip: clientIp(request), requestId: request.requestId },
             options.action,
-            {
-              targetType: options.targetType,
-              ...targetOf(options, request, result),
-              ...metadataOf(options, { staff, params: request.params, body: request.body, result }, request.auditChanges),
-            },
-          )
-          .catch((): void => undefined);
+            this.rowOf(options, staff, request, result),
+          );
+        }
+        return result;
       }),
     );
   }
+
+  private rowOf(options: AuditedOptions, staff: StaffAccount, request: AuditedRequest & RequestWithId, result: unknown): Omit<AuditEntry, 'organizationId' | 'staffUserId' | 'action' | 'ipHash' | 'requestId'> {
+    return {
+      targetType: options.targetType,
+      ...targetOf(options, request, result),
+      ...metadataOf(options, { staff, params: request.params, body: request.body, result }, request.auditChanges),
+    };
+  }
+}
+
+function actorOf(staff: StaffAccount, request: Request & RequestWithId): AuditActor {
+  return { organizationId: staff.organizationId, staffUserId: staff.id, ip: clientIp(request), requestId: request.requestId };
 }
 
 function targetOf(options: AuditedOptions, request: Request, result: unknown): { targetId?: string } {

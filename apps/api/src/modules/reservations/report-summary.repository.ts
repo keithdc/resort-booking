@@ -189,7 +189,8 @@ export class ReportSummaryRepository {
   /**
    * What needs a person as of `asOfDate`: live unpaid holds, arrivals today and in the next 7 days,
    * pay-at-hotel bookings nobody has marked paid (all, arriving within 7 days, already past), and refunds still
-   * waiting to be paid. Two statements in total.
+   * waiting to be paid, and calendar links that need a look (failing reads, ranges that clash with a booking). Three
+   * statements in total.
    */
   public async attention(asOfDate: string, propertyId: string | null, organizationId: string): Promise<ReportAttention> {
     const bookings = await this.database.query<AttentionBookingRow>(
@@ -237,8 +238,20 @@ export class ReportSummaryRepository {
       `,
       [propertyId, organizationId],
     );
+    const calendar = await this.database.query<{ problem_links: number; clash_count: number }>(
+      `
+      SELECT
+        COUNT(*) FILTER (WHERE enabled AND consecutive_failures >= 3)::int AS problem_links,
+        COALESCE(SUM(last_conflict_count) FILTER (WHERE enabled AND last_status = 'ok'), 0)::int AS clash_count
+      FROM stay_calendar_links
+      WHERE ($1::uuid IS NULL OR property_id = $1)
+        AND organization_id = $2::uuid
+      `,
+      [propertyId, organizationId],
+    );
     const booking = bookings.rows[0];
     const refund = refunds.rows[0];
+    const links = calendar.rows[0];
     return {
       unpaidHoldCount: booking?.unpaid_hold_count ?? 0,
       refundsToPayCount: refund?.refund_count ?? 0,
@@ -249,6 +262,8 @@ export class ReportSummaryRepository {
       unpaidAtHotelCents: toSafeNumber(booking?.unpaid_at_hotel_cents, 'Unpaid at hotel'),
       unpaidAtHotelArrivalsNext7DaysCount: booking?.unpaid_at_hotel_arrivals_next_7_days_count ?? 0,
       unpaidAtHotelPastCount: booking?.unpaid_at_hotel_past_count ?? 0,
+      calendarProblemCount: links?.problem_links ?? 0,
+      calendarClashCount: links?.clash_count ?? 0,
     };
   }
 

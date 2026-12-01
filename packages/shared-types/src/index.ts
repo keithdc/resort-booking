@@ -13,6 +13,9 @@ export type StaffPaymentMethod = PaymentMethod | 'pay_at_hotel' | 'paid_by_chann
  * `airbnb`, `booking_com` and `other_site` were paid on that site (`paid_by_channel`); `phone_email` and `walk_in` are the
  * property's own bookings. Never shown to a guest.
  */
+/** The sites a stay's calendar can be read from (the booking sources that are other websites). */
+export type CalendarImportSource = 'airbnb' | 'booking_com' | 'other_site';
+
 export type BookingSource = 'website' | 'airbnb' | 'booking_com' | 'other_site' | 'phone_email' | 'walk_in';
 /** `pending`: confirmed but not paid yet (pay at hotel). `paid`: every online booking, and a pay-at-hotel one once a person marked it paid. */
 export type BookingPaymentStatus = 'paid' | 'pending';
@@ -489,6 +492,11 @@ export interface StaffReservation {
   refunds: StaffRefund[];
   /** Every date change involving this booking, oldest first. */
   changes: StaffBookingChange[];
+  /**
+   * For a calendar block imported from another site (kind 'block'): the name given to that calendar link, such as
+   * "Airbnb". Null for everything else. A block has no guest, no price and no reference.
+   */
+  blockLabel?: string | null;
   /** The extras chosen on this booking (empty when none, and in the report's booking lists). */
   extras: BookingExtra[];
 }
@@ -576,6 +584,8 @@ export interface CalendarDayOccupancy {
   rebookCount: number;
   cancelledCount: number;
   pendingCount: number;
+  /** Nights held by a calendar block imported from another site (Airbnb and so on). Not a booking. */
+  blockedCount: number;
 }
 
 export interface StaffCalendar {
@@ -700,6 +710,10 @@ export interface ReportAttention {
   unpaidAtHotelArrivalsNext7DaysCount: number;
   /** Of those, the ones whose check-in has already passed: the guest came, nobody ticked it paid. */
   unpaidAtHotelPastCount: number;
+  /** Calendar links that failed several reads in a row (the other site's dates may be out of date here). */
+  calendarProblemCount: number;
+  /** Busy ranges on another site that clash with a booking made here, as of each link's last read. */
+  calendarClashCount: number;
 }
 
 export interface StaffReport {
@@ -1229,3 +1243,68 @@ export interface MarkRefundPaidRequest {
 export type * from './team';
 export type * from './two-factor';
 export type * from './staff-sessions';
+
+// --- Calendar sync (iCal import and export, docs/04, docs/13 section 15) ---
+
+/** How the last read of an import link went, in one word for a chip: never read yet, fine, or a problem. */
+export type CalendarLinkStatus = 'never' | 'ok' | 'problem';
+
+/** A range of nights that a site marked busy but that clashes with a booking made here. The booking stays. */
+export interface CalendarClash {
+  /** First busy night (YYYY-MM-DD). */
+  start: string;
+  /** Check-out day: the first night that is free again. */
+  end: string;
+}
+
+/** One import link of a stay. The address itself is never sent: only its host and the last characters. */
+export interface StayCalendarLink {
+  id: string;
+  houseId: string;
+  label: string;
+  source: CalendarImportSource;
+  /** "www.airbnb.com · …a1b2": enough to recognise the link, nothing that opens it. */
+  maskedUrl: string;
+  enabled: boolean;
+  status: CalendarLinkStatus;
+  /** When the calendar was last read successfully, else null. */
+  lastSyncedAt: string | null;
+  lastAttemptAt: string | null;
+  /** Plain sentence about the last failure, else null. Never contains the address. */
+  lastError: string | null;
+  /** Busy ranges found at the last successful read. */
+  rangeCount: number;
+  /** Ranges that clash with a booking made here (kept, not blocked). */
+  clashes: CalendarClash[];
+  /** How many reads in a row failed. */
+  consecutiveFailures: number;
+}
+
+/** What an admin sees for one stay: the import links, and the private address of our own calendar for the other site to read. */
+export interface StayCalendarSync {
+  houseId: string;
+  links: StayCalendarLink[];
+  /** Admins only: the export feed address. Null for an employee. */
+  exportFeed: { url: string | null; path: string } | null;
+}
+
+export interface AddCalendarLinkRequest {
+  label: string;
+  source: CalendarImportSource;
+  /** The full calendar address from the other site (https). Sent once, never returned. */
+  url: string;
+}
+
+/** The answer to "Check now": the calendar was read once. */
+export interface CalendarCheckResult {
+  ok: boolean;
+  /** Busy ranges found in the calendar. */
+  ranges: number;
+  /** New blocks added to our calendar. */
+  added: number;
+  moved: number;
+  released: number;
+  /** Ranges that clash with a booking made here. */
+  conflicts: number;
+  message: string | null;
+}

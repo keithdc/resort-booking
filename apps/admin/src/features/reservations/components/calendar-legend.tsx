@@ -14,6 +14,7 @@ const LEGEND: StatusStyle[] = [
   { label: 'Rebook', tone: 'info', icon: 'rebook' },
   { label: 'Hold (unpaid)', tone: 'warning', icon: 'hold' },
   { label: 'Cancelled', tone: 'error', icon: 'cancelled' },
+  { label: 'Blocked by another site', tone: 'default', icon: 'blocked' },
 ];
 
 /**

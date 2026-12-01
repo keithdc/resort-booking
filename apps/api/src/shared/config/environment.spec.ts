@@ -13,6 +13,7 @@ const BASE = {
   PAYMENT_WEBHOOK_SECRET: 'whsec_' + 'k'.repeat(30),
   TRUST_PROXY: '1',
   TWO_FACTOR_ENCRYPTION_KEY: 'ab'.repeat(32),
+  CALENDAR_SECRET_KEY: 'cd'.repeat(32),
   IP_HASH_SALT: 'x'.repeat(40),
 };
 
@@ -94,6 +95,26 @@ describe('payment webhook secret', () => {
 
   it('accepts a rotation with both secrets set', () => {
     expect(validateEnvironment({ ...production, PAYMENT_WEBHOOK_SECRET_PREVIOUS: 'o'.repeat(30) }).errors).toEqual([]);
+  });
+});
+
+describe('CALENDAR_SECRET_KEY', () => {
+  const production = { ...BASE, NODE_ENV: 'production' };
+
+  it('is required in production, optional in development', () => {
+    for (const missing of [undefined, '', '   ']) {
+      expect(validateEnvironment({ ...production, CALENDAR_SECRET_KEY: missing }).errors.join(' ')).toContain('CALENDAR_SECRET_KEY is not set');
+    }
+    expect(validateEnvironment({ ...BASE, NODE_ENV: 'development', CALENDAR_SECRET_KEY: undefined }).errors).toEqual([]);
+  });
+
+  it('must be 32 bytes as hex or base64, and the previous one too; never printed', () => {
+    const report = validateEnvironment({ ...production, CALENDAR_SECRET_KEY: 'short-secret-value' });
+    expect(report.errors.join(' ')).toContain('CALENDAR_SECRET_KEY is malformed');
+    expect(JSON.stringify(report)).not.toContain('short-secret-value');
+    expect(validateEnvironment({ ...production, CALENDAR_SECRET_KEY: Buffer.alloc(32, 1).toString('base64') }).errors).toEqual([]);
+    expect(validateEnvironment({ ...production, CALENDAR_SECRET_KEY_PREVIOUS: 'ef'.repeat(32) }).errors).toEqual([]);
+    expect(validateEnvironment({ ...production, CALENDAR_SECRET_KEY_PREVIOUS: 'nope' }).errors.join(' ')).toContain('CALENDAR_SECRET_KEY_PREVIOUS is malformed');
   });
 });
 

@@ -40,7 +40,7 @@ export function selectedDateInMonth(bounds: MonthBounds, today: string): string 
  * True when anything at all happens on the day (booked, rebooked, held or cancelled).
  */
 export function dayHasActivity(day: CalendarDayOccupancy): boolean {
-  return day.bookingCount + day.rebookCount + day.cancelledCount + day.pendingCount > 0;
+  return day.bookingCount + day.rebookCount + day.cancelledCount + day.pendingCount + day.blockedCount > 0;
 }
 
 /**
@@ -137,6 +137,9 @@ export function dayAriaLabel(isoDate: string, day: CalendarDayOccupancy | undefi
     if (day.cancelledCount > 0) {
       parts.push(`${String(day.cancelledCount)} cancelled`);
     }
+    if (day.blockedCount > 0) {
+      parts.push(`${String(day.blockedCount)} blocked by another site`);
+    }
   }
   const date = new Date(`${isoDate}T00:00:00Z`);
   const label = Number.isNaN(date.getTime())
@@ -146,8 +149,8 @@ export function dayAriaLabel(isoDate: string, day: CalendarDayOccupancy | undefi
 }
 
 export interface DayLane {
-  tone: 'success' | 'info' | 'warning' | 'error';
-  icon: 'booked' | 'rebook' | 'hold' | 'cancelled';
+  tone: 'success' | 'info' | 'warning' | 'error' | 'secondary';
+  icon: 'booked' | 'rebook' | 'hold' | 'cancelled' | 'blocked';
   count: number;
   /** Short word shown on the grid and read out ("Booked"). */
   label: string;
@@ -166,6 +169,7 @@ export function dayLanes(day: CalendarDayOccupancy | undefined): DayLane[] {
     { tone: 'info', icon: 'rebook', count: day.rebookCount, label: 'Rebook' },
     { tone: 'warning', icon: 'hold', count: day.pendingCount, label: 'Hold' },
     { tone: 'error', icon: 'cancelled', count: day.cancelledCount, label: 'Cancelled' },
+    { tone: 'secondary', icon: 'blocked', count: day.blockedCount, label: 'Blocked' },
   ];
   return lanes.filter((lane): boolean => lane.count > 0);
 }

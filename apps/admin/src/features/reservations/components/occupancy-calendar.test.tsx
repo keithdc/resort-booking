@@ -154,7 +154,7 @@ describe('OccupancyCalendar', () => {
     api.fetchStaffCalendar.mockResolvedValue({
       from: today.from,
       to: today.to,
-      days: [{ date: localTodayIso(), bookingCount: 2, rebookCount: 0, cancelledCount: 0, pendingCount: 1 }],
+      days: [{ date: localTodayIso(), bookingCount: 2, rebookCount: 0, cancelledCount: 0, pendingCount: 1, blockedCount: 0 }],
     });
     render(<OccupancyCalendar properties={PROPERTIES} />);
 

@@ -7,6 +7,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { PoolClient } from 'pg';
+import { outsideUnit } from '../database/unit-of-work';
 import { resolveIpHashSalt } from '../config/environment';
 import { fingerprint } from '../http/client-ip';
 import { currentRequestContext } from '../http/request-context';
@@ -36,7 +37,9 @@ export class AuditService {
    */
   public async record(entry: AuditEntry): Promise<boolean> {
     try {
-      await this.audit.insert(entry);
+      // Always outside an open action's transaction: this is the best-effort log (failures, sign-ins), and a row for a
+      // refused action must stay even though that action rolls back.
+      await outsideUnit(() => this.audit.insert(entry));
       return true;
     } catch (error: unknown) {
       this.logger.error(`Could not write audit row "${entry.action}": ${error instanceof Error ? error.message : 'unknown error'}`);

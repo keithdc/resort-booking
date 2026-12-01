@@ -5,6 +5,8 @@
  */
 
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import EventBusyOutlinedIcon from '@mui/icons-material/EventBusyOutlined';
+import SyncProblemOutlinedIcon from '@mui/icons-material/SyncProblemOutlined';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
 import HourglassTopOutlinedIcon from '@mui/icons-material/HourglassTopOutlined';
 import LoginOutlinedIcon from '@mui/icons-material/LoginOutlined';
@@ -39,6 +41,8 @@ const ITEM_LOOK: Record<AttentionItem['key'], { tone: AvatarTone; icon: ReactEle
   refundsToPay: { tone: 'secondary', icon: <ReplayOutlinedIcon /> },
   arrivalsToday: { tone: 'info', icon: <LoginOutlinedIcon /> },
   arrivalsNext7Days: { tone: 'primary', icon: <EventOutlinedIcon /> },
+  calendarClashes: { tone: 'error', icon: <EventBusyOutlinedIcon /> },
+  calendarProblems: { tone: 'warning', icon: <SyncProblemOutlinedIcon /> },
 };
 
 /**

@@ -13,6 +13,7 @@ import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-hos
 import { Test } from '@nestjs/testing';
 import { firstValueFrom, of } from 'rxjs';
 import { AuditInterceptor } from '../../shared/audit/audit.interceptor';
+import { DatabaseService } from '../../shared/database/database.service';
 import { AuditService } from '../../shared/audit/audit.service';
 import type { AuditActor } from '../../shared/audit/audit.types';
 import type { StaffAccount } from '../../shared/roles/staff-role';
@@ -54,7 +55,13 @@ describe('audit rows of the staff money actions', () => {
     jest.resetAllMocks();
     recordBy.mockResolvedValue(true);
     const moduleRef = await Test.createTestingModule({
-      providers: [AuditInterceptor, Reflector, { provide: AuditService, useValue: { recordBy } }],
+      providers: [
+        AuditInterceptor,
+        Reflector,
+        { provide: AuditService, useValue: { recordBy } },
+        // The refund retry is not atomic (it waits for the payment provider), so the interceptor never opens a unit for it.
+        { provide: DatabaseService, useValue: { runInUnitOfWork: jest.fn() } },
+      ],
     }).compile();
     interceptor = moduleRef.get(AuditInterceptor);
   });

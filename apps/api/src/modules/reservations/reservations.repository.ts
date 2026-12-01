@@ -55,6 +55,8 @@ interface ReservationRow {
   paid_at: Date | null;
   created_by_name: string | null;
   note_count: number;
+  /** The name of the calendar link an imported block came from, else null. */
+  block_label: string | null;
   last_note_at: Date | null;
   status: HoldStatus;
   total_cents: number | null;
@@ -86,6 +88,7 @@ const RESERVATION_SELECT = `
     ib.booker_name, ib.booker_email, ib.booker_phone, COALESCE(ib.guest_note, '') AS guest_note, ib.payment_method, ib.status,
     ib.total_cents, ib.currency_code, h.nightly_rate_cents,
     ib.kind, ib.rebook_of_id, ib.arrival_status,
+    scl.label AS block_label,
     ib.paid_cents, ib.payment_status, ib.booking_source, ib.paid_at, cr.full_name AS created_by_name, ib.terms_accepted_at, ib.cancelled_at, ib.created_at,
     ib.cancelled_by_staff_id, su.full_name AS cancelled_by_name, ib.cancel_reason, ib.cancel_note,
     (
@@ -106,6 +109,7 @@ const RESERVATION_SELECT = `
   INNER JOIN houses h ON h.id = ib.house_id
   LEFT JOIN staff_users su ON su.id = ib.cancelled_by_staff_id
   LEFT JOIN staff_users cr ON cr.id = ib.created_by_staff_id
+  LEFT JOIN stay_calendar_links scl ON scl.id = ib.calendar_link_id
 `;
 
 interface ConfigRow {
@@ -188,8 +192,10 @@ export class ReservationsRepository {
     const result = await this.database.query<ReservationRow>(
       `
       ${RESERVATION_SELECT}
-      WHERE ib.kind IN ('hold', 'reservation')
-        AND ib.status IN ('confirmed', 'cancelled', 'active', 'released')
+      WHERE (
+          (ib.kind IN ('hold', 'reservation') AND ib.status IN ('confirmed', 'cancelled', 'active', 'released'))
+          OR (ib.kind = 'block' AND ib.calendar_link_id IS NOT NULL AND ib.status = 'active')
+        )
         AND ib.check_in <= $1::date
         AND ib.check_out > $1::date
         AND ($2::uuid IS NULL OR ib.property_id = $2)
@@ -214,7 +220,7 @@ export class ReservationsRepository {
     const result = await this.database.query<ReservationRow>(
       `
       ${RESERVATION_SELECT}
-      WHERE ib.kind IN ('hold', 'reservation')
+      WHERE (ib.kind IN ('hold', 'reservation') OR (ib.kind = 'block' AND ib.calendar_link_id IS NOT NULL AND ib.status = 'active'))
         AND daterange(ib.check_in, ib.check_out, '[)') && daterange($1::date, $2::date, '[)')
         AND ($3::uuid IS NULL OR ib.property_id = $3)
         AND ib.organization_id = $4::uuid
@@ -474,7 +480,9 @@ function mapReservation(
     kind: row.kind,
     arrivalStatus: row.arrival_status,
     rebookOfId: row.rebook_of_id,
-    reference: referenceFor(row.id),
+    // A calendar block imported from another site has no guest and no booking reference.
+    reference: row.kind === 'block' ? '' : referenceFor(row.id),
+    blockLabel: row.kind === 'block' ? (row.block_label ?? '') : null,
     paidCents: row.paid_cents ?? 0,
     termsAcceptedAt: row.terms_accepted_at === null ? null : row.terms_accepted_at.toISOString(),
     cancellation: deriveCancellation(row),

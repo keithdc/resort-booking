@@ -73,6 +73,8 @@ const MEMBER: TeamMember = {
 
 describe('TeamService', () => {
   const repo = {
+    // The real repository runs the function as one transaction; here it simply runs it with a stand-in client.
+    runAtomically: <T>(fn: (client: unknown) => Promise<T>): Promise<T> => fn({ name: 'unit-client' }),
     registerWorkspace: jest.fn<Promise<StaffAccount>, [Record<string, unknown>]>(),
     listMembers: jest.fn<Promise<TeamMember[]>, [string, string]>(),
     listOpenInvites: jest.fn<Promise<TeamInvite[]>, [string, Date]>(),
@@ -249,6 +251,13 @@ describe('TeamService', () => {
         'auth.register',
         { targetType: 'organization', targetId: ORG },
       );
+    });
+
+    it('fails as a whole when the audit row cannot be written, so the transaction (workspace, admin, session) is rolled back', async () => {
+      repo.registerWorkspace.mockResolvedValue(created);
+      recordInTransaction.mockRejectedValue(new Error('audit insert failed'));
+
+      await expect(service.register(input, CONTEXT)).rejects.toThrow('audit insert failed');
     });
 
     it('checks the rate limit BEFORE the password policy, hashing and the database', async () => {
@@ -766,6 +775,12 @@ describe('TeamService', () => {
         'team.invite_accepted',
         { targetType: 'staff_invite', targetId: 'inv-1' },
       );
+    });
+
+    it('fails as a whole when the audit row cannot be written, so the link is not spent and no session is made permanent', async () => {
+      recordInTransaction.mockRejectedValue(new Error('audit insert failed'));
+
+      await expect(service.accept(input, CONTEXT)).rejects.toThrow('audit insert failed');
     });
 
     it('keeps the invited name when none (or a blank one) is typed', async () => {

@@ -16,7 +16,7 @@ import { CalendarLegend } from './calendar-legend';
 import { CalendarToolbar } from './calendar-toolbar';
 import { DayBookingCard } from './day-booking-card';
 
-const BUSY: CalendarDayOccupancy = { date: '2026-11-25', bookingCount: 2, rebookCount: 1, cancelledCount: 1, pendingCount: 1 };
+const BUSY: CalendarDayOccupancy = { date: '2026-11-25', bookingCount: 2, rebookCount: 1, cancelledCount: 1, pendingCount: 1, blockedCount: 0 };
 const PROPERTIES = [{ id: 'p1', name: 'Alpine Lake' }] as PropertySummary[];
 
 describe('CalendarToolbar', () => {

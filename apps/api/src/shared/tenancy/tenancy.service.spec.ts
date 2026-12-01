@@ -20,6 +20,7 @@ const CODES: Record<TenantResource, string> = {
   refund: 'REFUND_NOT_FOUND',
   staffUser: 'STAFF_NOT_FOUND',
   staffInvite: 'INVITE_NOT_FOUND',
+  calendarLink: 'CALENDAR_LINK_NOT_FOUND',
 };
 
 describe('TenancyService', () => {

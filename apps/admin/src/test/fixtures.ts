@@ -230,7 +230,7 @@ export function staffReport(overrides: Partial<StaffReport> = {}): StaffReport {
       unpaidAtHotelCount: 0,
       unpaidAtHotelCents: 0,
       unpaidAtHotelArrivalsNext7DaysCount: 0,
-      unpaidAtHotelPastCount: 0,
+      unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0,
     },
     previous: periodSummary(),
     ...overrides,

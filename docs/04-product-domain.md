@@ -419,6 +419,38 @@ The client may keep Airbnb running next to the direct site (years of reviews and
 - **Cancellations report:** a cancelled channel booking counts as a cancellation, but its paid and refunded money is shown as 0 (the money was never here).
 - **Calendar import (later):** an iCal import will create calendar blocks (`kind = 'block'`) carrying the source (`airbnb`...), with no payment method; the migration allows exactly that. See `docs/17-pending-work.md` section 1.3a.
 
+## Calendar sync with Airbnb and other sites (iCal)
+
+The client may keep Airbnb running next to the direct site, so both share one calendar. It works through the calendar links
+(iCal) every host site offers, in two directions, set per stay under **Properties, Stays, Calendar sync** (admins change it;
+employees only look).
+
+- **In (get bookings from other sites).** An admin pastes the calendar link of Airbnb, Booking.com or another site (up to 5 per
+  stay). The address is read once before it is saved (a wrong link, a private address or a web page is refused with a plain
+  sentence and nothing is stored), then kept **encrypted**. A scheduled job reads every link about every 15 minutes
+  (`CALENDAR_SYNC_INTERVAL_MINUTES`, 5 to 120; each link has its own small delay so they are spread out; a link that keeps
+  failing is read less often) and keeps one calendar **block** per busy range (`inventory_blocks.kind = 'block'`, the link's
+  source, no guest data). A range that disappears from the feed is released. Blocks make the nights unavailable to guests
+  like any booking (the database refuses a booking on them).
+- **A real booking always wins.** If a busy range overlaps a booking made here or a guest in checkout, the range is **not**
+  blocked and the booking is never touched: the clash is reported on the stay ("2 busy ranges clash with bookings made here")
+  and on the Reports home ("Needs your attention"), and the admin decides which booking to cancel. Two sites holding the
+  same nights is not a clash (nothing to add).
+- **Out (send our bookings to other sites).** Each stay has one private address of our own calendar. It lists confirmed
+  bookings, a guest who is paying right now, and manual blocks, as all-day "Reserved" entries: **never** a name, email, phone,
+  note, reference or amount. The address is worked out from a server secret and the stay's version (nothing secret is stored);
+  **Make a new link** raises the version and the old address stops working at once. Nights imported from one site are not
+  passed on to another site (no chain of sites, no echo back to the same site).
+- **Calendar and reports.** Imported blocks show in the day list as "Blocked by Airbnb" (no guest, no price, nothing to open;
+  free them by removing the link or changing the other site), and as a separate "Blocked" lane on the month grid (never counted
+  as a booking). Reports, revenue, occupancy and "where bookings come from" are built from reservations only, so blocks are
+  never counted there.
+- **Limits** (documented, not bugs): iCal is not instant. We read the other site every ~15 minutes, but the other site reads
+  OUR link on its own schedule (often hours), so a double booking is still possible in that window: block the busiest dates by
+  hand and watch the clash notice. iCal carries only dates: no prices, messages or reviews. A channel manager (a paid service
+  that talks to Airbnb's own interface) is the later upgrade if double bookings happen. Details and decisions: `docs/13`
+  section 15, `docs/17` section 1.3a.
+
 ## Staff screens (cancellations, refunds, date changes)
 
 - **Booking dialog** (calendar → click a booking): shows the reference, amount paid, terms accepted, and the cancellation, refund and history records. **Cancel booking** and **Change dates** open from here. Both default focus to the safe button, put the exact euro amount on the confirm button, and need a written note (3–500 characters) kept with the staff name.

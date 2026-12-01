@@ -16,7 +16,7 @@ describe('TwoFactorRepository', () => {
     jest.resetAllMocks();
     query.mockResolvedValue({ rows: [], rowCount: 1 });
     const moduleRef = await Test.createTestingModule({
-      providers: [TwoFactorRepository, { provide: DatabaseService, useValue: { query } }],
+      providers: [TwoFactorRepository, { provide: DatabaseService, useValue: { query, outsideUnitOfWork: <T>(fn: () => Promise<T>): Promise<T> => fn() } }],
     }).compile();
     repository = moduleRef.get(TwoFactorRepository);
   });

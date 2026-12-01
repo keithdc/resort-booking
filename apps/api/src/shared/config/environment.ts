@@ -154,6 +154,19 @@ export function validateEnvironment(env: Env): EnvironmentReport {
   } else if (!/^[0-9a-fA-F]{64}$/.test(twoFactorKey) && !/^[A-Za-z0-9+/_-]{43}=?$/.test(twoFactorKey)) {
     errors.push('TWO_FACTOR_ENCRYPTION_KEY is malformed: use 32 random bytes as 64 hex characters (or base64).');
   }
+  // Calendar sync: one key encrypts the import links at rest and signs the export feed addresses (docs/13 section 15).
+  const calendarKey = env.CALENDAR_SECRET_KEY?.trim() ?? '';
+  if (calendarKey === '') {
+    if (production) {
+      errors.push('CALENDAR_SECRET_KEY is not set: it protects the calendar sync links (32 random bytes as 64 hex characters).');
+    }
+  } else if (!/^[0-9a-fA-F]{64}$/.test(calendarKey) && !/^[A-Za-z0-9+/_-]{43}=?$/.test(calendarKey)) {
+    errors.push('CALENDAR_SECRET_KEY is malformed: use 32 random bytes as 64 hex characters (or base64).');
+  }
+  const previousCalendarKey = env.CALENDAR_SECRET_KEY_PREVIOUS?.trim() ?? '';
+  if (previousCalendarKey !== '' && !/^[0-9a-fA-F]{64}$/.test(previousCalendarKey) && !/^[A-Za-z0-9+/_-]{43}=?$/.test(previousCalendarKey)) {
+    errors.push('CALENDAR_SECRET_KEY_PREVIOUS is malformed: use 32 random bytes as 64 hex characters (or base64).');
+  }
   // The previous key (rotation, docs/13 R2-19) is optional but must be well formed when present.
   const previousTwoFactorKey = env.TWO_FACTOR_ENCRYPTION_KEY_PREVIOUS?.trim() ?? '';
   if (previousTwoFactorKey !== '' && !/^[0-9a-fA-F]{64}$/.test(previousTwoFactorKey) && !/^[A-Za-z0-9+/_-]{43}=?$/.test(previousTwoFactorKey)) {

@@ -11,6 +11,7 @@ import { HealthModule } from './modules/health/health.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { CalendarSyncModule } from './modules/calendar-sync/calendar-sync.module';
 import { DiscountsModule } from './modules/discounts/discounts.module';
 import { ExtrasModule } from './modules/extras/extras.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -42,6 +43,7 @@ import { TenancyModule } from './shared/tenancy/tenancy.module';
     ExtrasModule,
     RatesModule,
     DiscountsModule,
+    CalendarSyncModule,
     PaymentsModule,
     BookingsModule,
     TeamModule,

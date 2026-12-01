@@ -10,7 +10,7 @@ import type { MetricKey, ReportTabKey } from './metric-definitions';
 import type { BookingFilter } from './report-labels';
 
 export interface AttentionItem {
-  key: 'unpaidHolds' | 'unpaidAtHotel' | 'refundsToPay' | 'arrivalsToday' | 'arrivalsNext7Days';
+  key: 'unpaidHolds' | 'unpaidAtHotel' | 'refundsToPay' | 'arrivalsToday' | 'arrivalsNext7Days' | 'calendarProblems' | 'calendarClashes';
   metric: MetricKey;
   count: number;
   /** "2 unpaid holds". */
@@ -100,6 +100,26 @@ export function buildAttentionItems(attention: ReportAttention, currencyCode: st
       text: plural(attention.arrivalsNext7DaysCount, 'arrival in the next 7 days', 'arrivals in the next 7 days'),
       detail: null,
       href: '/',
+      tab: null,
+      filter: null,
+    },
+    {
+      key: 'calendarClashes',
+      metric: 'calendarClashes',
+      count: attention.calendarClashCount,
+      text: plural(attention.calendarClashCount, 'night range clashes with another site', 'night ranges clash with another site'),
+      detail: 'A booking here overlaps nights Airbnb or another site shows as busy: check both',
+      href: '/properties',
+      tab: null,
+      filter: null,
+    },
+    {
+      key: 'calendarProblems',
+      metric: 'calendarProblems',
+      count: attention.calendarProblemCount,
+      text: plural(attention.calendarProblemCount, 'calendar link cannot be read', 'calendar links cannot be read'),
+      detail: 'Nights booked on that site may be missing here: open the stay’s Calendar sync',
+      href: '/properties',
       tab: null,
       filter: null,
     },

@@ -8,6 +8,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
 import { buildPoolConfig, readDatabaseSettings } from './database-settings';
+import { activeUnit, outsideUnit, queryInUnit, runInUnit, unitClient, type UnitStore } from './unit-of-work';
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
@@ -39,6 +40,10 @@ export class DatabaseService implements OnModuleDestroy {
     text: string,
     params: readonly unknown[] = [],
   ): Promise<QueryResult<T>> {
+    const unit = activeUnit();
+    if (unit !== null) {
+      return (await queryInUnit(unit, text, params)) as QueryResult<T>;
+    }
     return this.pool.query<T>(text, [...params]);
   }
 
@@ -46,6 +51,11 @@ export class DatabaseService implements OnModuleDestroy {
    * Opens a client for a transaction.
    */
   public async withClient<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    // Inside a unit of work (a staff action and its audit row): the same connection, BEGIN and COMMIT as savepoints.
+    const unit = activeUnit();
+    if (unit !== null) {
+      return fn(unitClient(unit));
+    }
     const client = await this.pool.connect();
     try {
       return await fn(client);
@@ -70,6 +80,42 @@ export class DatabaseService implements OnModuleDestroy {
         throw error;
       }
     });
+  }
+
+  /**
+   * Runs `fn` as ONE transaction for a whole staff action, so every query it makes (through this service) and the audit
+   * row written with the client it is given are saved together or not at all. Joins the unit already open, if any.
+   * COMMIT when it returns, ROLLBACK when it throws.
+   */
+  public async runInUnitOfWork<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+    const open = activeUnit();
+    if (open !== null) {
+      return fn(open.client);
+    }
+    const client = await this.pool.connect();
+    const store: UnitStore = { client, finished: false, depth: 0 };
+    try {
+      await client.query('BEGIN');
+      try {
+        const result = await runInUnit(store, () => fn(client));
+        await client.query('COMMIT');
+        return result;
+      } catch (error: unknown) {
+        await client.query('ROLLBACK').catch((): void => undefined);
+        throw error;
+      }
+    } finally {
+      store.finished = true;
+      client.release();
+    }
+  }
+
+  /**
+   * Runs `fn` outside the open unit of work: saved even if the action later fails. For failed-attempt counters,
+   * replay guards and the audit row of a refused action.
+   */
+  public outsideUnitOfWork<T>(fn: () => Promise<T>): Promise<T> {
+    return outsideUnit(fn);
   }
 
   /**

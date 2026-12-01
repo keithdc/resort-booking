@@ -34,15 +34,18 @@ The payment code runs on a **mock** provider today (`docs/05`, `docs/14`). The r
 
 Guest booking **confirmation**, **hold expiry** and **cancellation/refund** emails are not built. Only staff invitation and reset emails exist (`docs/12-email.md`).
 
-### 1.3a Calendar sync with Airbnb and other sites (iCal): required before launch
+### 1.3a Calendar sync with Airbnb and other sites (iCal): built, to be tested with the real sites
 
-The owner may keep Airbnb running next to the direct site (a good idea: years of reviews and ranking), so both channels share one calendar. Build this **before launch**. The booking source field already exists (`inventory_blocks.booking_source`, docs/04): an import will create calendar blocks (`kind = 'block'`) with the source set (`airbnb`, `booking_com` or `other_site`) and no payment method, which migration 045 allows; blocks must be skipped by the reservation-only reports and lists as they are today. Needed while the client still has bookings on Airbnb or another site, and for any later channel. Today the admin must **block those dates by hand** or two guests can book the same night (`docs/04` lists channel sync as out of scope for v1; this is the small, safe version).
+Built (docs/04 "Calendar sync with Airbnb and other sites", docs/13 section 15, migration 047). Import links per stay (up to 5, encrypted, read about every 15 minutes), a private export address per stay, clashes with real bookings reported (a booking always wins), imported nights shown as "Blocked" on the calendar and never counted in reports, audited changes, admin only. **Still to do:** try it with the real Airbnb and Booking.com addresses (docs/16 section 21, step 12) and note how long our calendar takes to show up on their side.
 
-- **Import:** each stay gets an optional iCal link (the private calendar link that Airbnb and Booking.com give a host). The API reads it on a schedule (for example every 15 to 30 minutes) and turns each busy range into an inventory block marked "Blocked by Airbnb", never overwriting a real booking. A range that disappears from the feed is released.
-- **Export:** each stay gets a private iCal link of its confirmed bookings so other sites can block the same nights. The link is a long random token, revocable, with no guest details (only "Reserved").
-- **Safety:** only fetch `https` URLs of the allowed hosts, set a short timeout and a size cap, do not follow redirects to private networks (SSRF), never log the URL (it is a secret), show the last successful sync time and any error in the stay settings.
-- **Limits:** iCal is not instant (15 to 30 minutes of delay is normal), so a double booking is still possible in that window. Keep the schedule short and block manually for peak dates.
-- **Not planned:** a full channel manager (prices, messages, reviews).
+**Before launch (setup, not code):** set `CALENDAR_SECRET_KEY` (32 random bytes, hex) and `API_PUBLIC_URL` on the server; keep the key with the other secrets (losing it means the stored links must be added again and every export address changes); optionally set `CALENDAR_ALLOWED_HOSTS` to the sites actually used (for example `www.airbnb.com,ical.booking.com`); ask the host to keep access logs short (the export address is part of the path).
+
+**Limits (known, not bugs):**
+- iCal is not instant. We read the other site every ~15 minutes, but the other site reads OUR link on its own schedule, often hours apart, so a double booking is still possible in that window. Block the busiest dates by hand and watch the clash notice on the Reports home.
+- Nights imported from one site are not passed on to another site (for example Airbnb to Booking.com): each site only learns about bookings made here and manual blocks.
+- iCal carries dates only: no prices, messages, guest names or reviews.
+- If double bookings still happen, the next step is a **channel manager** (a paid service that talks to Airbnb's own interface and updates in minutes, such as Smoobu, Lodgify, Hostaway or Guesty; check current prices and Airbnb's rules). It would replace the calendar links; our app would connect to it.
+- Ideas, not planned: a switch to pause a link without removing it (the field exists), an email when a clash appears, forwarding between sites.
 
 ### 1.4 Booking features: decided to keep simple
 
@@ -117,7 +120,7 @@ Numbers refer to the doc that explains the question.
 Done in round 6 (`docs/13` section 11): the maintenance switch for the table owner only, 64-bit report sums, the invitation token after the `#`, scrypt N=2^17 with rehash on sign-in, audit rows in the same transaction for money and permission actions, and the password for bank or email changes. Still open from that round:
 
 - **Remove the older invitation link shape** (`/invite/<token>` and `GET /staff/invites/:token/preview`) with the next release; they only exist so links already handed out still open.
-- **Audit rows in the same transaction for the remaining actions** (settings, property, rate, discount, extra, house, arrival, two-step enable and disable, sessions, profile and password): list in `docs/13` R6-05; each is one hook on an existing transaction.
+- **Audit rows in the same transaction:** done for every staff action except the refund retry (it waits for the payment provider) and the sign-in events (`docs/13` section 14, Round 8).
 
 - **R5-09 employees and totals** (`docs/13` section 9): an employee without money access still sees extras prices and a staff booking's total on the booking card (only reports hide money). Hide, or accept?
 - **Hidden staff notes** (`docs/13` section 10): hidden notes keep their text until the booking is anonymised. Scrub sooner (for example 30 days after hiding)?
@@ -170,7 +173,7 @@ Do these in order. Do not announce the site before every box is ticked.
 4. **Backups and monitoring:** daily backups, one restore drill done, an uptime monitor with phone alerts, alerts for stuck refunds and failed webhooks (`docs/15`, `docs/14`).
 5. **Legal pages:** terms and cancellation policy, privacy notice, cookie notice, company and VAT details, tourist tax if it applies, the model for guest data requests (`docs/05`, `docs/15`).
 6. **Content:** real photos and descriptions for every stay, real prices and extras, house rules, check-in instructions, a phone or WhatsApp number guests can reach.
-7. **Calendar:** the iCal sync (section 1.3a) built if Airbnb stays on, otherwise every existing Airbnb or agency booking blocked by hand, then a double-check of the next 12 months.
+7. **Calendar:** if Airbnb stays on, the calendar sync (section 1.3a) set up for each stay with the real links and `CALENDAR_SECRET_KEY` and `API_PUBLIC_URL` set; otherwise every existing Airbnb or agency booking blocked by hand. Then a double-check of the next 12 months.
 8. **Test run:** two real bookings made by friends (card and pay at hotel), one cancelled with refund, one date change, each followed through the admin, the reports and the guest emails.
 9. **Security test:** an outside penetration test (`docs/13`), fixes done.
 10. **Find guests:** the website domain, Google Business Profile, Instagram, an email to past guests who agreed to hear from the property, and a "book direct and save" discount.

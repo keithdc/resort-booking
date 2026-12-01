@@ -36,11 +36,11 @@ describe('selectedDateInMonth', () => {
 });
 
 describe('dayHasActivity', () => {
-  const quiet = { date: '2026-11-01', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0 };
+  const quiet = { date: '2026-11-01', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0, blockedCount: 0 };
 
   it('is false for a quiet day and true when anything happens', () => {
     expect(dayHasActivity(quiet)).toBe(false);
-    expect(dayHasActivity({ ...quiet, pendingCount: 1 })).toBe(true);
+    expect(dayHasActivity({ ...quiet, pendingCount: 1, blockedCount: 0 })).toBe(true);
     expect(dayHasActivity({ ...quiet, cancelledCount: 2 })).toBe(true);
   });
 });
@@ -63,7 +63,7 @@ describe('labels', () => {
 });
 
 describe('dominantTone', () => {
-  const quiet = { date: '2026-11-01', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0 };
+  const quiet = { date: '2026-11-01', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0, blockedCount: 0 };
 
   it('puts unpaid holds first, then bookings, rebooks and cancellations', () => {
     expect(dominantTone(undefined)).toBe('none');
@@ -71,12 +71,12 @@ describe('dominantTone', () => {
     expect(dominantTone({ ...quiet, cancelledCount: 1 })).toBe('error');
     expect(dominantTone({ ...quiet, cancelledCount: 1, rebookCount: 1 })).toBe('info');
     expect(dominantTone({ ...quiet, cancelledCount: 1, rebookCount: 1, bookingCount: 2 })).toBe('success');
-    expect(dominantTone({ ...quiet, bookingCount: 2, pendingCount: 1 })).toBe('warning');
+    expect(dominantTone({ ...quiet, bookingCount: 2, pendingCount: 1, blockedCount: 0 })).toBe('warning');
   });
 });
 
 describe('dayAriaLabel', () => {
-  const quiet = { date: '2026-11-25', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0 };
+  const quiet = { date: '2026-11-25', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0, blockedCount: 0 };
 
   it('says open for a quiet or unknown day', () => {
     expect(dayAriaLabel('2026-11-25', undefined)).toBe('25 November 2026, open');
@@ -111,12 +111,12 @@ describe('monthNames and yearOptions', () => {
 
 describe('dayLanes', () => {
   it('lists only the busy lanes in display order', () => {
-    const day = { date: '2026-11-25', bookingCount: 2, rebookCount: 0, cancelledCount: 1, pendingCount: 3 };
+    const day = { date: '2026-11-25', bookingCount: 2, rebookCount: 0, cancelledCount: 1, pendingCount: 3, blockedCount: 0 };
     expect(dayLanes(day).map((lane) => `${lane.label}:${String(lane.count)}`)).toEqual(['Booked:2', 'Hold:3', 'Cancelled:1']);
   });
 
   it('is empty for a quiet or unknown day', () => {
     expect(dayLanes(undefined)).toEqual([]);
-    expect(dayLanes({ date: '2026-11-25', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0 })).toEqual([]);
+    expect(dayLanes({ date: '2026-11-25', bookingCount: 0, rebookCount: 0, cancelledCount: 0, pendingCount: 0, blockedCount: 0 })).toEqual([]);
   });
 });

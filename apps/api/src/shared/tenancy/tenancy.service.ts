@@ -19,6 +19,7 @@ const NOT_FOUND: Record<TenantResource, { message: string; code: string }> = {
   refund: { message: 'Refund not found', code: 'REFUND_NOT_FOUND' },
   staffUser: { message: 'Team member not found', code: 'STAFF_NOT_FOUND' },
   staffInvite: { message: 'Invitation not found', code: 'INVITE_NOT_FOUND' },
+  calendarLink: { message: 'Calendar link not found', code: 'CALENDAR_LINK_NOT_FOUND' },
 };
 
 @Injectable()

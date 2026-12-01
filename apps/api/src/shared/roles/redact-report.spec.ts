@@ -119,7 +119,7 @@ function report(): StaffReport {
     cancellationReasons: [{ reason: 'guest_request', cancelledCount: 1, paidCents: 32000, refundedCents: 8000 }],
     refunds: row.refunds,
     discountUsage: [{ discountId: 'd1', label: 'Long stay', redemptionCount: 2, discountCents: 9800 }],
-    attention: { unpaidHoldCount: 1, refundsToPayCount: 1, refundsToPayCents: 8000, arrivalsTodayCount: 1, arrivalsNext7DaysCount: 2, unpaidAtHotelCount: 2, unpaidAtHotelCents: 52000, unpaidAtHotelArrivalsNext7DaysCount: 1, unpaidAtHotelPastCount: 1 },
+    attention: { unpaidHoldCount: 1, refundsToPayCount: 1, refundsToPayCents: 8000, arrivalsTodayCount: 1, arrivalsNext7DaysCount: 2, unpaidAtHotelCount: 2, unpaidAtHotelCents: 52000, unpaidAtHotelArrivalsNext7DaysCount: 1, unpaidAtHotelPastCount: 1, calendarProblemCount: 0, calendarClashCount: 0 },
     previous: {
       from: '2026-11-01',
       to: '2026-12-01',

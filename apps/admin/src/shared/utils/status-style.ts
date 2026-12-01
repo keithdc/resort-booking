@@ -16,6 +16,7 @@ export type StatusIconKey =
   | 'hold'
   | 'cancelled'
   | 'expired'
+  | 'blocked'
   | 'refund-done'
   | 'refund-pending'
   | 'refund-failed';
@@ -26,13 +27,17 @@ export interface StatusStyle {
   icon: StatusIconKey;
 }
 
-type StayStatusFields = Pick<StaffReservation, 'status' | 'arrivalStatus' | 'rebookOfId'>;
+type StayStatusFields = Pick<StaffReservation, 'status' | 'arrivalStatus' | 'rebookOfId'> & { kind?: StaffReservation['kind'] };
 
 /**
  * Words, colour and icon for a booking or hold on the calendar and in day lists.
  * Colour is never the only signal: the label and the icon say the same thing.
  */
 export function stayStatusStyle(stay: StayStatusFields): StatusStyle {
+  // Nights another site holds (an imported calendar block): not a booking.
+  if (stay.kind === 'block') {
+    return { label: 'Blocked', tone: 'default', icon: 'blocked' };
+  }
   const ended = stay.status === 'cancelled' || stay.status === 'released';
   if (stay.rebookOfId !== null && !ended) {
     return { label: 'Rebook', tone: 'info', icon: 'rebook' };

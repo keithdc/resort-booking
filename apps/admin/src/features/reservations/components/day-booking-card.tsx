@@ -16,6 +16,39 @@ import { NoteIndicator } from './note-indicator';
 import { BookingSourceChip } from './booking-source-chip';
 import { PaymentStatusChip } from './payment-status-chip';
 
+/**
+ * Nights another site holds (an imported calendar block): no guest, no price, nothing to open. It says where the block
+ * came from and how to free the nights.
+ */
+function BlockedNightsRow({ stay }: { stay: StaffReservation }): React.JSX.Element {
+  const status = stayStatusStyle(stay);
+  const nights = nightsBetween(stay.checkIn, stay.checkOut);
+  const site = stay.blockLabel === undefined || stay.blockLabel === null || stay.blockLabel === '' ? 'another site' : stay.blockLabel;
+  return (
+    <Box
+      role="group"
+      aria-label={`Nights blocked by ${site}`}
+      sx={{ display: 'flex', alignItems: 'center', gap: 1.25, px: 1.5, py: 1, minHeight: 56, bgcolor: 'action.hover', border: 1, borderColor: 'divider', borderLeft: 3, borderLeftColor: 'text.disabled', borderRadius: 1 }}
+    >
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>
+            Blocked by {site}
+          </Typography>
+          <StatusChip status={status} />
+          <BookingSourceChip source={stay.bookingSource} />
+        </Stack>
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ overflowWrap: 'anywhere' }}>
+          {[stay.houseName, stay.propertyName, `${formatShortDate(stay.checkIn)} → ${formatShortDate(stay.checkOut)}`, `${String(nights)} ${nights === 1 ? 'night' : 'nights'}`].join(' · ')}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" display="block">
+          These nights come from that site&apos;s calendar. To free them, change it there, or remove the link under the stay&apos;s Calendar sync.
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
 interface DayBookingCardProps {
   stay: StaffReservation;
   selected: boolean;
@@ -29,6 +62,9 @@ interface DayBookingCardProps {
  * tooltip), and the amount with the reference on the right. The whole row opens the booking.
  */
 export function DayBookingCard({ stay, selected, onOpen }: DayBookingCardProps): React.JSX.Element {
+  if (stay.kind === 'block') {
+    return <BlockedNightsRow stay={stay} />;
+  }
   const status = stayStatusStyle(stay);
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const guests = stay.guestCount;

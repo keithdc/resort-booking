@@ -86,6 +86,7 @@ describe('ReportSummaryRepository.attention', () => {
     const { repository, query } = await build([
       [{ unpaid_hold_count: 2, arrivals_today_count: 1, arrivals_next_7_days_count: 4, unpaid_at_hotel_count: 5, unpaid_at_hotel_cents: 240000, unpaid_at_hotel_arrivals_next_7_days_count: 2, unpaid_at_hotel_past_count: 1 }],
       [{ refund_count: 3, refund_cents: 15000 }],
+      [{ problem_links: 1, clash_count: 2 }],
     ]);
 
     const attention = await repository.attention('2027-07-01', 'prop', 'org-1');
@@ -100,8 +101,13 @@ describe('ReportSummaryRepository.attention', () => {
       unpaidAtHotelCents: 240000,
       unpaidAtHotelArrivalsNext7DaysCount: 2,
       unpaidAtHotelPastCount: 1,
+      calendarProblemCount: 1,
+      calendarClashCount: 2,
     });
-    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(3);
+    // Calendar links of this organization only, and (when a property is chosen) of that property.
+    expect(query.mock.calls[2]?.[0]).toContain('organization_id = $2');
+    expect(query.mock.calls[2]?.[1]).toEqual(['prop', 'org-1']);
     // Only confirmed bookings of this organization that nobody has marked paid.
     expect(query.mock.calls[0]?.[0]).toContain("ib.payment_status = 'pending'");
     expect(query.mock.calls[0]?.[1]).toEqual(['2027-07-01', 'prop', 'org-1']);
@@ -109,7 +115,7 @@ describe('ReportSummaryRepository.attention', () => {
   });
 
   it('falls back to zeros when a statement returns no row', async () => {
-    const { repository } = await build([[], []]);
+    const { repository } = await build([[], [], []]);
     await expect(repository.attention('2027-07-01', null, 'org-1')).resolves.toEqual({
       unpaidHoldCount: 0,
       refundsToPayCount: 0,
@@ -120,6 +126,8 @@ describe('ReportSummaryRepository.attention', () => {
       unpaidAtHotelCents: 0,
       unpaidAtHotelArrivalsNext7DaysCount: 0,
       unpaidAtHotelPastCount: 0,
+      calendarProblemCount: 0,
+      calendarClashCount: 0,
     });
   });
 });
@@ -192,8 +200,8 @@ describe('ReportSummaryRepository scopes every statement to one organization', (
     expect(params[params.length - 1]).toBe('org-1');
   });
 
-  it('attention filters both of its statements by organization_id', async () => {
-    const { repository, query } = await build([[], []]);
+  it('attention filters every one of its statements by organization_id', async () => {
+    const { repository, query } = await build([[], [], []]);
 
     await repository.attention('2027-07-01', null, 'org-1');
 
@@ -201,6 +209,8 @@ describe('ReportSummaryRepository scopes every statement to one organization', (
     expect(query.mock.calls[0]?.[1]).toEqual(['2027-07-01', null, 'org-1']);
     expect(query.mock.calls[1]?.[0]).toContain('r.organization_id = $2');
     expect(query.mock.calls[1]?.[1]).toEqual([null, 'org-1']);
+    expect(query.mock.calls[2]?.[0]).toContain('organization_id = $2');
+    expect(query.mock.calls[2]?.[1]).toEqual([null, 'org-1']);
   });
 });
 
@@ -211,6 +221,7 @@ describe('ReportSummaryRepository: 64-bit sums', () => {
       [{ discount_id: 'd1', label: 'Early bird', redemption_count: 2, discount_cents: '2200000000' }],
       [{ unpaid_hold_count: 0, arrivals_today_count: 0, arrivals_next_7_days_count: 0, unpaid_at_hotel_count: 1, unpaid_at_hotel_cents: '4000000000', unpaid_at_hotel_arrivals_next_7_days_count: 0, unpaid_at_hotel_past_count: 0 }],
       [{ refund_count: 1, refund_cents: '2147483648' }],
+      [{ problem_links: 0, clash_count: 0 }],
     ]);
 
     expect(await repository.cancellationsByReason('2027-07-01', '2027-08-01', null, 'org-1')).toEqual([

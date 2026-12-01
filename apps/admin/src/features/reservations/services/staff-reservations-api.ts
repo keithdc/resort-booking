@@ -7,6 +7,7 @@
 import type {
   ArrivalStatus,
   BookingSource,
+  CalendarDayOccupancy,
   Discount,
   ExtraService,
   PropertyBookingConfig,
@@ -50,7 +51,17 @@ export function fetchStaffCalendar(
   if (propertyId !== '') {
     params.set('propertyId', propertyId);
   }
-  return getStaffApiOk<StaffCalendar>(`/staff/calendar?${params.toString()}`);
+  return getStaffApiOk<RawStaffCalendar>(`/staff/calendar?${params.toString()}`).then(withCalendarDefaults);
+}
+
+/**
+ * A server that has not been restarted since calendar sync was added sends no `blockedCount`: read it as none, so
+ * a busy day is never shown as "Open" because of a missing number.
+ */
+type RawStaffCalendar = Omit<StaffCalendar, 'days'> & { days: (Omit<CalendarDayOccupancy, 'blockedCount'> & { blockedCount?: number })[] };
+
+function withCalendarDefaults(calendar: RawStaffCalendar): StaffCalendar {
+  return { ...calendar, days: calendar.days.map((day): CalendarDayOccupancy => ({ ...day, blockedCount: day.blockedCount ?? 0 })) };
 }
 
 /**

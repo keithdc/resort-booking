@@ -135,7 +135,7 @@ describe('withReportDefaults', () => {
 
     expect(filled.unpaidAtHotelCount).toBe(0);
     expect(filled.unpaidAtHotelCents).toBe(0);
-    expect(filled.attention).toMatchObject({ unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0 });
+    expect(filled.attention).toMatchObject({ unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 });
     expect(filled.previous.unpaidAtHotelCents).toBe(0);
   });
 
@@ -152,7 +152,7 @@ describe('withReportDefaults', () => {
 
     expect(filled.attention).toEqual({
       unpaidHoldCount: 2, refundsToPayCount: 1, refundsToPayCents: 500, arrivalsTodayCount: 1, arrivalsNext7DaysCount: 3,
-      unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0,
+      unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0,
     });
   });
 });

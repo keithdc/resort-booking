@@ -104,6 +104,10 @@ const UNAUDITED_WRITES: Record<string, string> = {
   'DELETE /staff/reservations/:id/notes/:noteId': 'StaffNotesService writes booking.note_removed itself, in the same transaction as the hiding (docs/13 R6-05)',
   'POST /staff/reservations/:id/cancel': 'StaffBookingsService writes booking.cancelled_by_staff itself, in the cancel transaction (docs/13 R6-05)',
   'PATCH /staff/reservations/:id/source': 'StaffBookingsService writes booking.source_changed itself, in the same transaction as the change (docs/13 R6-05)',
+  'POST /staff/houses/:houseId/calendar-links': 'CalendarLinksService writes calendar.link_added itself, in the same transaction as the link (docs/13 Round 8)',
+  'POST /staff/calendar-links/:linkId/check': 'CalendarLinksService writes calendar.link_checked itself, in the same transaction as the changes the read made',
+  'DELETE /staff/calendar-links/:linkId': 'CalendarLinksService writes calendar.link_removed itself, in the same transaction as the removal',
+  'POST /staff/houses/:houseId/calendar-export/renew': 'CalendarLinksService writes calendar.export_link_renewed itself, in the same transaction as the new version',
   'POST /staff/reservations/:id/mark-paid': 'StaffBookingsService writes booking.marked_paid itself, in the same transaction as the update (docs/13 R6-05)',
   'POST /staff/properties/:propertyId/rate-periods/bulk/preview': 'a dry run: writes nothing',
 };
@@ -126,6 +130,11 @@ const ROLE_MATRIX: Record<string, StaffRole[]> = {
   'POST /staff/reservations/:id/change-dates/quote': BOTH,
   'POST /staff/reservations/:id/change-dates': BOTH,
   // Internal staff notes: both roles read and add; hiding is checked in the service (admin any note, employee only their own).
+  'GET /staff/houses/:houseId/calendar-sync': BOTH,
+  'POST /staff/houses/:houseId/calendar-links': ADMIN,
+  'POST /staff/calendar-links/:linkId/check': ADMIN,
+  'DELETE /staff/calendar-links/:linkId': ADMIN,
+  'POST /staff/houses/:houseId/calendar-export/renew': ADMIN,
   'GET /staff/reservations/:id/notes': BOTH,
   'POST /staff/reservations/:id/notes': BOTH,
   'DELETE /staff/reservations/:id/notes/:noteId': BOTH,

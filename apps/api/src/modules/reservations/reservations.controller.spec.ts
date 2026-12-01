@@ -56,7 +56,7 @@ function report(): StaffReport {
     cancellationReasons: [],
     refunds: [],
     discountUsage: [],
-    attention: { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0 },
+    attention: { unpaidHoldCount: 0, refundsToPayCount: 0, refundsToPayCents: 0, arrivalsTodayCount: 0, arrivalsNext7DaysCount: 0, unpaidAtHotelCount: 0, unpaidAtHotelCents: 0, unpaidAtHotelArrivalsNext7DaysCount: 0, unpaidAtHotelPastCount: 0, calendarProblemCount: 0, calendarClashCount: 0 },
     previous: {
       from: '2026-10-01',
       to: '2026-11-01',
