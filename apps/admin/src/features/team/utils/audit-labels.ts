@@ -39,6 +39,15 @@ const ACTION_LABELS: Record<string, string> = {
   'booking.note_removed': 'Removed a staff note',
   'refund.reconciled': 'Refund checked with the payment provider',
   'refund.updated': 'Refund updated',
+  'auth.password_reset_requested': 'Asked for a password reset link',
+  'auth.password_reset_completed': 'Chose a new password with a reset link',
+  'calendar.link_added': 'Added a calendar link',
+  'calendar.link_checked': 'Read a calendar link now',
+  'calendar.link_paused': 'Paused a calendar link',
+  'calendar.link_resumed': 'Resumed a calendar link',
+  'calendar.link_removed': 'Removed a calendar link',
+  'calendar.export_link_renewed': 'Made a new link for our calendar',
+  'calendar.sync_failed': 'A calendar could not be read',
   'org.settings_changed': 'Changed business settings',
   'booking.cancelled_by_staff': 'Cancelled a booking',
   'booking.dates_changed_by_staff': 'Changed booking dates',
@@ -83,6 +92,7 @@ export const AUDIT_CATEGORIES: AuditCategory[] = [
   { prefix: 'discount.', label: 'Discounts' },
   { prefix: 'extra.', label: 'Guest extras' },
   { prefix: 'org.', label: 'Business settings' },
+  { prefix: 'calendar.', label: 'Calendar sync' },
 ];
 
 /**

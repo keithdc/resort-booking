@@ -139,6 +139,9 @@ export class CalendarLinksService {
   /** Reads a link once now. Admin only; at most every few seconds per link. */
   public async check(staff: StaffRef, linkId: string): Promise<{ link: StayCalendarLink; check: CalendarCheckResult }> {
     const row = await this.requireLink(staff, linkId);
+    if (!row.enabled) {
+      throw new ConflictException({ message: 'This calendar is paused. Resume it first, then check it.', code: 'CALENDAR_LINK_PAUSED' });
+    }
     if (!(await this.links.claimCheck(staff.organizationId, linkId, CHECK_COOLDOWN_SECONDS))) {
       throw new HttpException({ message: 'This calendar was read a moment ago. Wait a few seconds and try again.', code: 'CALENDAR_CHECK_TOO_SOON' }, HttpStatus.TOO_MANY_REQUESTS);
     }
@@ -159,6 +162,36 @@ export class CalendarLinksService {
     }
     const fresh = (await this.links.findById(staff.organizationId, linkId)) ?? row;
     return { link: this.present(fresh), check: this.checkResult(result) };
+  }
+
+  /**
+   * Pauses a link: it is no longer read and its nights are free again at once. Resuming reads it right away. Neither
+   * removes the address. Admin only; 404 for a link of another workspace.
+   */
+  public async setPaused(staff: StaffRef, linkId: string, paused: boolean): Promise<{ link: StayCalendarLink; check: CalendarCheckResult | null }> {
+    const row = await this.requireLink(staff, linkId);
+    if (row.enabled === !paused) {
+      // Already in that state: nothing to change, nothing to audit.
+      return { link: this.present(row), check: null };
+    }
+    const changed = await this.links.setEnabled(staff.organizationId, linkId, !paused, (client, link) =>
+      this.audit.recordInTransaction(client, { organizationId: staff.organizationId, staffUserId: staff.id }, paused ? 'calendar.link_paused' : 'calendar.link_resumed', {
+        targetType: 'calendar_link',
+        targetId: linkId,
+        metadata: { source: link.source, stayId: link.houseId, released: link.released },
+      }),
+    );
+    if (!changed) {
+      throw new NotFoundException({ message: 'Calendar link not found', code: 'CALENDAR_LINK_NOT_FOUND' });
+    }
+    const fresh = (await this.links.findById(staff.organizationId, linkId)) ?? row;
+    if (paused) {
+      return { link: this.present(fresh), check: null };
+    }
+    // Resuming reads the calendar once straight away, so the nights are blocked again without waiting for the next pass.
+    const result = await this.sync.syncLink(fresh);
+    const after = (await this.links.findById(staff.organizationId, linkId)) ?? fresh;
+    return { link: this.present(after), check: this.checkResult(result) };
   }
 
   /** Removes a link; its nights are free again. 404 for a link of another workspace. */
@@ -239,7 +272,7 @@ export class CalendarLinksService {
     } catch {
       maskedUrl = 'unreadable link: remove it and add it again';
     }
-    const status = row.lastStatus === null ? 'never' : row.lastStatus === 'ok' ? 'ok' : 'problem';
+    const status = !row.enabled ? 'paused' : row.lastStatus === null ? 'never' : row.lastStatus === 'ok' ? 'ok' : 'problem';
     return {
       id: row.id,
       houseId: row.houseId,

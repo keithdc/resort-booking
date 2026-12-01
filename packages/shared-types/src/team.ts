@@ -126,6 +126,30 @@ export interface AcceptInviteRequest {
   fullName?: string;
 }
 
+/** The login page's "Forgot your password?" form. The answer is the same for every address. */
+export interface PasswordResetRequest {
+  email: string;
+}
+
+/** Always the same words, whether or not the address has an account. */
+export interface PasswordResetRequested {
+  requested: true;
+}
+
+/** What the reset page may show before a new password is chosen: only the sign-in email (for the password rules). */
+export interface PasswordResetPreview {
+  email: string;
+}
+
+export interface PasswordResetComplete {
+  token: string;
+  password: string;
+}
+
+export interface PasswordResetDone {
+  reset: true;
+}
+
 export interface MemberChange {
   role?: StaffRole;
   active?: boolean;

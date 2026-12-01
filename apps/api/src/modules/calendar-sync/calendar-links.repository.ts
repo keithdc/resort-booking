@@ -215,6 +215,49 @@ export class CalendarLinksRepository {
   }
 
   /**
+   * Pauses or resumes a link. Pausing releases the link's nights straight away (safer for availability: nothing stays
+   * blocked by a calendar that is no longer being read, at the price that a booking can then be made on those nights) and
+   * forgets its clashes; resuming makes it due at once, so the next pass reads it. The audit row is written in the same
+   * transaction. Null when the link is not in this organization.
+   */
+  public async setEnabled(
+    organizationId: string,
+    id: string,
+    enabled: boolean,
+    audit: (client: PoolClient, changed: { houseId: string; label: string; source: CalendarImportSource; released: number }) => Promise<void>,
+  ): Promise<boolean> {
+    return this.database.withTransaction(async (client): Promise<boolean> => {
+      const found = await client.query<{ id: string; house_id: string; label: string; source: CalendarImportSource }>(
+        'SELECT id, house_id, label, source FROM stay_calendar_links WHERE id = $1::uuid AND organization_id = $2::uuid FOR UPDATE',
+        [id, organizationId],
+      );
+      const link = found.rows[0];
+      if (link === undefined) {
+        return false;
+      }
+      let released = 0;
+      if (enabled) {
+        await client.query(
+          `UPDATE stay_calendar_links SET enabled = true, last_attempt_at = NULL WHERE id = $1::uuid AND organization_id = $2::uuid`,
+          [id, organizationId],
+        );
+      } else {
+        const result = await client.query(
+          `UPDATE inventory_blocks SET status = 'released' WHERE calendar_link_id = $1::uuid AND organization_id = $2::uuid AND status = 'active'`,
+          [id, organizationId],
+        );
+        released = result.rowCount ?? 0;
+        await client.query(
+          `UPDATE stay_calendar_links SET enabled = false, last_conflict_count = 0, last_conflicts = '[]'::jsonb WHERE id = $1::uuid AND organization_id = $2::uuid`,
+          [id, organizationId],
+        );
+      }
+      await audit(client, { houseId: link.house_id, label: link.label, source: link.source, released });
+      return true;
+    });
+  }
+
+  /**
    * Links that are due to be read: never read, or last tried longer ago than the interval (longer after repeated failures,
    * so a broken link is not hammered) plus a small delay of its own that spreads the links out. Oldest attempt first.
    */

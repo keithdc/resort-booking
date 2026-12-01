@@ -9,6 +9,7 @@
 
 import { randomBytes } from 'node:crypto';
 import { Client, Pool, type PoolClient } from 'pg';
+import { BookingsRepository } from '../modules/bookings/bookings.repository';
 import { DiscountsRepository } from '../modules/discounts/discounts.repository';
 import { DiscountsService } from '../modules/discounts/discounts.service';
 import { GuestEmailKeyService, guestEmailKey } from '../modules/discounts/guest-email-key';
@@ -207,13 +208,85 @@ suite('a coupon limited to once per guest (real Postgres, throwaway database)', 
     await expect(service.assertGuestMayUse([line(discountId)], 'move@example.com', replacement)).resolves.toBeUndefined();
   });
 
-  it('keeps counting a cancelled booking\'s use, exactly like the use limit does today', async () => {
-    const discountId = await coupon(true);
-    const id = await booking('cancel@example.com');
-    await inTransaction((client) => service.recordRedemptions(client, id, [line(discountId)]));
-    await app.query(`UPDATE inventory_blocks SET status = 'released' WHERE id = $1`, [id]).catch(() => undefined);
+  describe('a cancelled booking gives its coupon use back (docs/13 round 10)', () => {
+    const bookings = new BookingsRepository({} as never);
+    const cancel = (id: string, reason: 'guest_request' | 'goodwill' | 'dates_changed' = 'guest_request'): Promise<void> =>
+      inTransaction((client) => bookings.markCancelled(client, id, { reason, staffId: null, note: null }));
+    const usedOf = async (discountId: string): Promise<number> =>
+      (await repository.listForProperties([PROPERTY], false)).find((entry) => entry.id === discountId)?.redemptions ?? -1;
 
-    await expect(service.assertGuestMayUse([line(discountId)], 'cancel@example.com')).rejects.toMatchObject({ response: { code: 'PROMO_ALREADY_USED' } });
+    it('stops counting toward the discount\'s maximum uses and shows the new count, keeping the row as the record', async () => {
+      const discountId = await coupon(false);
+      await app.query('UPDATE discounts SET max_redemptions = 1 WHERE id = $1', [discountId]);
+      const id = await booking('limit@example.com');
+      await inTransaction((client) => service.recordRedemptions(client, id, [line(discountId)]));
+      expect(await usedOf(discountId)).toBe(1);
+
+      await cancel(id);
+
+      expect(await usedOf(discountId)).toBe(0);
+      const row = await app.query<{ released_at: Date | null }>('SELECT released_at FROM discount_redemptions WHERE inventory_block_id = $1', [id]);
+      expect(row.rows).toHaveLength(1);
+      expect(row.rows[0]?.released_at).not.toBeNull();
+    });
+
+    it('lets the same email use a once-per-guest code again, and the unique index agrees', async () => {
+      const discountId = await coupon(true);
+      const first = await booking('again@example.com');
+      await inTransaction((client) => service.recordRedemptions(client, first, [line(discountId)]));
+      await expect(service.assertGuestMayUse([line(discountId)], 'again@example.com')).rejects.toMatchObject({ response: { code: 'PROMO_ALREADY_USED' } });
+
+      await cancel(first, 'goodwill');
+
+      await expect(service.assertGuestMayUse([line(discountId)], 'again@example.com')).resolves.toBeUndefined();
+      const second = await booking('again@example.com');
+      await inTransaction((client) => service.recordRedemptions(client, second, [line(discountId)]));
+      expect(await usedOf(discountId)).toBe(1);
+      // The new use now stands: a third try is refused again.
+      await expect(service.assertGuestMayUse([line(discountId)], 'again@example.com')).rejects.toMatchObject({ response: { code: 'PROMO_ALREADY_USED' } });
+    });
+
+    it('releases once: cancelling again, or a second pass, changes nothing', async () => {
+      const discountId = await coupon(true);
+      const id = await booking('twice@example.com');
+      await inTransaction((client) => service.recordRedemptions(client, id, [line(discountId)]));
+      await cancel(id);
+      const before = await app.query<{ released_at: Date }>('SELECT released_at FROM discount_redemptions WHERE inventory_block_id = $1', [id]);
+
+      await cancel(id).catch(() => undefined);
+
+      const after = await app.query<{ released_at: Date }>('SELECT released_at FROM discount_redemptions WHERE inventory_block_id = $1', [id]);
+      expect(after.rows[0]?.released_at).toEqual(before.rows[0]?.released_at);
+    });
+
+    it('does not double release on a date change: the use moves to the replacing booking and counts once', async () => {
+      const discountId = await coupon(true);
+      const old = await booking('change@example.com');
+      const replacement = await booking('change@example.com');
+      await inTransaction((client) => service.recordRedemptions(client, old, [line(discountId)]));
+
+      await inTransaction(async (client) => {
+        await bookings.markCancelled(client, old, { reason: 'dates_changed', staffId: null, note: null });
+        await service.moveRedemptions(client, old, replacement, [line(discountId)]);
+      });
+
+      const rows = await app.query<{ inventory_block_id: string; released_at: Date | null }>('SELECT inventory_block_id, released_at FROM discount_redemptions WHERE discount_id = $1', [discountId]);
+      expect(rows.rows).toEqual([{ inventory_block_id: replacement, released_at: null }]);
+      expect(await usedOf(discountId)).toBe(1);
+    });
+
+    it('leaves a coupon used by a booking that was never cancelled alone', async () => {
+      const discountId = await coupon(true);
+      const kept = await booking('keep@example.com');
+      const gone = await booking('gone@example.com');
+      await inTransaction((client) => service.recordRedemptions(client, kept, [line(discountId)]));
+      await inTransaction((client) => service.recordRedemptions(client, gone, [line(discountId)]));
+
+      await cancel(gone);
+
+      expect(await usedOf(discountId)).toBe(1);
+      await expect(service.assertGuestMayUse([line(discountId)], 'keep@example.com')).rejects.toMatchObject({ response: { code: 'PROMO_ALREADY_USED' } });
+    });
   });
 
   it('records no key for a booking that has no email (anonymised), so the limit cannot apply to it', async () => {

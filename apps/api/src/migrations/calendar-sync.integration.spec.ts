@@ -425,6 +425,68 @@ suite('calendar sync (real Postgres, throwaway database)', () => {
     });
   });
 
+  describe('pausing a link', () => {
+    it('frees its nights at once, forgets its clashes, keeps the link, and is no longer read by the schedule', async () => {
+      const link = await makeLink();
+      feed = ics({ uid: 'p1', start: 190, end: 193 });
+      await service.syncLink(link);
+      expect((await blocks(link.id))[0]?.status).toBe('active');
+      await admin.query(`UPDATE stay_calendar_links SET last_conflict_count = 2, last_conflicts = '[{"start":"2027-01-01","end":"2027-01-02"}]'::jsonb WHERE id = $1`, [link.id]);
+      let audited = -1;
+
+      const changed = await links.setEnabled(ORG, link.id, false, async (_client, details) => {
+        audited = details.released;
+      });
+
+      expect(changed).toBe(true);
+      expect(audited).toBe(1);
+      expect((await blocks(link.id))[0]?.status).toBe('released');
+      const row = await links.findById(ORG, link.id);
+      expect(row).toMatchObject({ enabled: false, lastConflictCount: 0, lastConflicts: [] });
+      expect((await links.listDue(15, 500)).map((due) => due.id)).not.toContain(link.id);
+      // The nights can be booked while the link is paused.
+      expect(await failure(realBooking(191, 192))).toBe('');
+    });
+
+    it('makes a resumed link due at once, and the next read blocks its nights again', async () => {
+      const link = await makeLink();
+      feed = ics({ uid: 'p2', start: 200, end: 203 });
+      await service.syncLink(link);
+      await links.setEnabled(ORG, link.id, false, async () => undefined);
+      await admin.query(`UPDATE stay_calendar_links SET last_attempt_at = now() WHERE id = $1`, [link.id]);
+
+      expect(await links.setEnabled(ORG, link.id, true, async () => undefined)).toBe(true);
+
+      expect((await links.listDue(15, 500)).map((due) => due.id)).toContain(link.id);
+      const resumed = await links.findById(ORG, link.id);
+      expect(resumed?.enabled).toBe(true);
+      await service.syncLink(resumed ?? link);
+      expect((await blocks(link.id))[0]?.status).toBe('active');
+    });
+
+    it('changes nothing when the audit row fails', async () => {
+      const link = await makeLink();
+      feed = ics({ uid: 'p3', start: 210, end: 212 });
+      await service.syncLink(link);
+
+      await expect(
+        links.setEnabled(ORG, link.id, false, async () => {
+          throw new Error('audit insert failed');
+        }),
+      ).rejects.toThrow('audit insert failed');
+
+      expect((await links.findById(ORG, link.id))?.enabled).toBe(true);
+      expect((await blocks(link.id))[0]?.status).toBe('active');
+    });
+
+    it('cannot pause a link of another workspace', async () => {
+      const link = await makeLink();
+
+      expect(await links.setEnabled(OTHER_ORG, link.id, false, async () => undefined)).toBe(false);
+      expect((await links.findById(ORG, link.id))?.enabled).toBe(true);
+    });
+  });
+
   describe('which links are due', () => {
     it('lists a link never read first, skips one read a moment ago, and waits longer after repeated failures', async () => {
       const fresh = await makeLink();

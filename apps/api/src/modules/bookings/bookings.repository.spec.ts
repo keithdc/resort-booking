@@ -104,6 +104,20 @@ describe('BookingsRepository', () => {
     expect(sql).toContain("status = 'confirmed'");
   });
 
+  it('gives the booking\'s coupon use back in the same transaction, once, only when the booking really was cancelled', async () => {
+    clientQuery.mockResolvedValueOnce({ rows: [], rowCount: 1 });
+    await repository.markCancelled(client, 'abc');
+    const release = clientQuery.mock.calls[1] as [string, unknown[]] | undefined;
+    expect(release?.[0]).toContain('UPDATE discount_redemptions SET released_at = now()');
+    expect(release?.[0]).toContain('released_at IS NULL');
+    expect(release?.[1]).toEqual(['abc']);
+
+    clientQuery.mockReset();
+    clientQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+    await repository.markCancelled(client, 'abc');
+    expect(clientQuery).toHaveBeenCalledTimes(1);
+  });
+
   it('records a guest cancellation as the guest\'s own request, with nobody else named', async () => {
     await repository.markCancelled(client, 'abc');
 

@@ -58,6 +58,12 @@ describe('StaffLoginPage', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
+  it('offers "Forgot your password?" on the sign-in step, for everyone', () => {
+    render(<StaffLoginPage />);
+
+    expect(screen.getByRole('link', { name: 'Forgot your password?' }).getAttribute('href')).toBe('/forgot-password');
+  });
+
   it('does not prefill a development login (S-02)', () => {
     render(<StaffLoginPage />);
 

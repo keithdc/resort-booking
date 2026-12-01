@@ -90,15 +90,36 @@ describe('parseIcal: calendars as the sites publish them', () => {
 });
 
 describe('parseIcal: what is left out', () => {
-  it('skips cancelled and "free time" entries', () => {
+  it('skips only cancelled entries: anything else is busy, even one marked as free time', () => {
     const text = wrap(
       event('UID:a', 'DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:20270107', 'STATUS:CANCELLED'),
       event('UID:b', 'DTSTART;VALUE=DATE:20270108', 'DTEND;VALUE=DATE:20270109', 'TRANSP:TRANSPARENT'),
       event('UID:c', 'DTSTART;VALUE=DATE:20270110', 'DTEND;VALUE=DATE:20270111', 'STATUS:CONFIRMED'),
+      event('UID:d', 'DTSTART;VALUE=DATE:20270112', 'DTEND;VALUE=DATE:20270113', 'STATUS:TENTATIVE'),
     );
     const { ranges, skipped } = parseIcal(text, OPTIONS);
-    expect(ranges.map((range) => range.uid)).toEqual(['c']);
-    expect(skipped).toMatchObject({ cancelled: 1, transparent: 1 });
+    expect(ranges.map((range) => range.uid)).toEqual(['b', 'c', 'd']);
+    expect(skipped).toMatchObject({ cancelled: 1 });
+  });
+
+  it('does not depend on the wording of an entry: any SUMMARY, none at all, other languages, emoji and odd characters', () => {
+    const summaries = ['Reserved', 'Airbnb (Not available)', 'CLOSED - Not available', 'Réservé', '予約済み', '🏖️ Gast', 'Fred Smith (+33 6 12 34 56 78)', '<script>alert(1)</script>', '', undefined];
+    const text = wrap(
+      ...summaries.map((summary, index) =>
+        event(
+          `UID:s${String(index)}`,
+          `DTSTART;VALUE=DATE:202701${String(10 + index * 2).padStart(2, '0')}`,
+          `DTEND;VALUE=DATE:202701${String(11 + index * 2).padStart(2, '0')}`,
+          ...(summary === undefined ? [] : [`SUMMARY:${summary}`]),
+        ),
+      ),
+    );
+
+    const { ranges } = parseIcal(text, OPTIONS);
+
+    expect(ranges.map((range) => range.uid)).toEqual(summaries.map((_summary, index) => `s${String(index)}`));
+    // The text of an entry is never kept: only dates and an id come out of the parser.
+    expect(JSON.stringify(ranges)).not.toMatch(/Fred|Réservé|script/);
   });
 
   it('ignores entries that ended before today, and starts an entry that began earlier from today', () => {
@@ -173,8 +194,9 @@ describe('parseIcal: text that is not a calendar', () => {
     ['a web page', '<!doctype html><html><body>Log in to continue</body></html>'],
     ['an empty answer', ''],
     ['JSON', '{"error":"not found"}'],
-  ])('refuses %s', (_name, text) => {
+  ])('refuses %s with a plain sentence', (_name, text) => {
     expect(() => parseIcal(text, OPTIONS)).toThrow(CalendarParseError);
+    expect(() => parseIcal(text, OPTIONS)).toThrow('The address did not return a calendar file.');
   });
 
   it('survives a large file of nonsense lines without trouble', () => {

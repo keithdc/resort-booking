@@ -1247,7 +1247,7 @@ export type * from './staff-sessions';
 // --- Calendar sync (iCal import and export, docs/04, docs/13 section 15) ---
 
 /** How the last read of an import link went, in one word for a chip: never read yet, fine, or a problem. */
-export type CalendarLinkStatus = 'never' | 'ok' | 'problem';
+export type CalendarLinkStatus = 'never' | 'ok' | 'problem' | 'paused';
 
 /** A range of nights that a site marked busy but that clashes with a booking made here. The booking stays. */
 export interface CalendarClash {

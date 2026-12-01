@@ -175,6 +175,15 @@ export function buildRetentionSteps(config: RetentionConfig): RetentionStep[] {
       maintenance: false,
     }),
     deleteStep({
+      id: 'password_reset_tokens',
+      label: 'Expired or used password reset tokens',
+      table: 'password_reset_tokens',
+      days: config.sessionGraceDays,
+      where: `expires_at < now() - ${DAYS}`,
+      orderBy: 'expires_at, id',
+      maintenance: false,
+    }),
+    deleteStep({
       id: 'webhook_events',
       label: 'Finished payment webhook event rows',
       table: 'payment_webhook_events',

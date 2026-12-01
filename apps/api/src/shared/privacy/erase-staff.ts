@@ -95,6 +95,7 @@ export async function eraseStaff(db: PrivacyDb, options: { email: string; apply:
       );
       receipt.sessionsRemoved = (await tx.query(`DELETE FROM staff_sessions WHERE staff_user_id = $1`, [target.id])).rowCount;
       await tx.query(`DELETE FROM staff_two_factor_challenges WHERE staff_user_id = $1`, [target.id]);
+      await tx.query(`DELETE FROM password_reset_tokens WHERE staff_user_id = $1`, [target.id]);
       await tx.query(`DELETE FROM staff_two_factor WHERE staff_user_id = $1`, [target.id]);
       receipt.invitesRemoved = (await tx.query(`DELETE FROM staff_invites WHERE staff_user_id = $1 OR lower(btrim(email)) = $2`, [target.id, email])).rowCount;
       receipt.auditRowsScrubbed = (

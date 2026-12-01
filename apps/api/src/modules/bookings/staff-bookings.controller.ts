@@ -121,9 +121,9 @@ export class StaffBookingsController {
     return { status: 'ok', data: await this.notes.add(this.staff(request), id, body.body) };
   }
 
-  /** Hides a note: an admin any note, an employee only their own. The row stays in the database. StaffNotesService writes the audit row in the same transaction. */
+  /** Hides a note (admins only: the notes are the team's record). The row stays in the database. StaffNotesService writes the audit row in the same transaction. */
   @Delete('reservations/:id/notes/:noteId')
-  @AllowRoles('admin', 'employee')
+  @RequireRole('admin')
   @HttpCode(200)
   @TenantScoped({ resource: 'booking', from: 'param', key: 'id' })
   public async removeNote(

@@ -250,6 +250,12 @@ export class BookingsRepository {
         code: 'BOOKING_CHANGED',
       });
     }
+    if ((result.rowCount ?? 0) > 0) {
+      // The coupon use comes back (docs/13 round 10): the row stays as the record but stops counting, toward the
+      // discount's maximum uses and toward "once per guest". Same transaction as the cancel. Repeating it changes nothing.
+      // A date change also passes here for the booking it replaces; the discount code then moves the use to the new booking.
+      await client.query('UPDATE discount_redemptions SET released_at = now() WHERE inventory_block_id = $1 AND released_at IS NULL', [bookingId]);
+    }
   }
 
   /**

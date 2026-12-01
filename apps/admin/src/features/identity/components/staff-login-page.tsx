@@ -11,6 +11,7 @@ import type { FormEvent } from 'react';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { Alert, Box, Button, Link as MuiLink, Paper, Stack, TextField, Typography } from '@mui/material';
 import { EmailField, isValidEmail } from '@resort-booking/ui/contact';
+import NextLink from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { RegistrationLink } from '@/features/registration';
@@ -175,6 +176,11 @@ export function StaffLoginPage(): React.JSX.Element {
               autoComplete="current-password"
               slotProps={{ inputLabel: { shrink: true } }}
             />
+            <Box sx={{ textAlign: 'right', mt: -1 }}>
+              <MuiLink component={NextLink} href="/forgot-password" variant="body2">
+                Forgot your password?
+              </MuiLink>
+            </Box>
             <Button type="submit" variant="contained" disabled={pending || !isValidEmail(email)}>
               {pending ? 'Signing in…' : 'Sign in'}
             </Button>

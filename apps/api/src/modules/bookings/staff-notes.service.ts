@@ -2,11 +2,11 @@
  * @file apps/api/src/modules/bookings/staff-notes.service.ts
  * @feature bookings
  * @dependencies StaffNotesRepository, StaffNoteLimiter
- * Internal staff notes on a booking. Admins and employees may read and add notes. Hiding: an admin any note, an employee
- * only their own. Notes are never edited and never reach a guest.
+ * Internal staff notes on a booking: the team's log. Admins and employees may read and add notes. Only an admin may remove
+ * (hide) a note, and the note stays in the record. Notes are never edited and never reach a guest.
  */
 
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { StaffBookingNote } from '@resort-booking/shared-types';
 import type { PoolClient } from 'pg';
 import { AuditService } from '../../shared/audit/audit.service';
@@ -51,12 +51,15 @@ export class StaffNotesService {
     return toNote(row, staff);
   }
 
-  /** Hides a note. An employee may only hide their own: someone else's looks the same as a missing one (404). */
+  /** Hides a note (admins only; the row and the text stay as the record). An employee is refused, even for their own note. */
   public async remove(staff: StaffAccount, bookingId: string, noteId: string): Promise<void> {
+    if (!mayHide(staff)) {
+      throw new ForbiddenException({ message: 'Only an admin can remove a note. Notes are the team\'s record.', code: 'NOTE_ADMIN_ONLY' });
+    }
     await this.limiter.check(staff.id);
     await this.requireBooking(staff, bookingId);
     const note = await this.notes.find(staff.organizationId, bookingId, noteId);
-    if (note === null || !mayHide(staff, note)) {
+    if (note === null) {
       throw notFound();
     }
     const audit = (client: PoolClient): Promise<void> =>
@@ -84,9 +87,9 @@ function notFound(): NotFoundException {
   return new NotFoundException({ message: 'Note not found', code: 'NOTE_NOT_FOUND' });
 }
 
-/** An admin may hide any note of the workspace; anyone else only their own. */
-function mayHide(staff: StaffAccount, note: NoteRow): boolean {
-  return staff.role === 'admin' || note.created_by_staff_id === staff.id;
+/** Only an admin may hide a note. Notes are the team's log, so an employee cannot remove even their own. */
+function mayHide(staff: StaffAccount): boolean {
+  return staff.role === 'admin';
 }
 
 function toNote(row: NoteRow, staff: StaffAccount): StaffBookingNote {
@@ -96,6 +99,6 @@ function toNote(row: NoteRow, staff: StaffAccount): StaffBookingNote {
     body: row.body,
     authorName: row.author_name,
     createdAt: row.created_at.toISOString(),
-    canDelete: mayHide(staff, row),
+    canDelete: mayHide(staff),
   };
 }

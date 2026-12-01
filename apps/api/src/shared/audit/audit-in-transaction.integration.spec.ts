@@ -185,6 +185,9 @@ suite('audit rows are saved in the same transaction as the action (real Postgres
       ],
     }).compile();
     app = moduleRef.createNestApplication();
+    // Several cases here break the audit row on purpose (a missing organization, a failing insert): the failure is asserted,
+    // so Nest's own error print for it is switched off to keep the test output readable. A real failure still fails its test.
+    app.useLogger(false);
     // The signed-in person, as the staff guard would set it (x-org chooses the organization to break the audit row).
     app.use((request: { staff?: unknown; headers: Record<string, string | undefined> }, _response: unknown, next: () => void): void => {
       request.staff = {

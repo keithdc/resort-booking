@@ -163,7 +163,7 @@ export function StaffNotesBlock({ bookingId, onChanged }: StaffNotesBlockProps):
         onConfirm={(): void => void remove()}
         onClose={(): void => setRemoving(null)}
       >
-        It stops showing for everyone on your team. The removal is kept in the record of this booking.
+        The note is hidden from the list but kept in the record. The removal is written to the audit log with your name.
       </ConfirmDialog>
     </StayBlock>
   );

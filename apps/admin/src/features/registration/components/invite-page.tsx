@@ -22,27 +22,21 @@ import { acceptInvite, fetchInvitePreview } from '../services/registration-api';
 import { submitErrorMessage } from './session-errors';
 import { PasswordInput } from '@/shared/components/password-input';
 
-interface InvitePageProps {
-  /** Only for an older link (`/invite/<token>`): the token that came in the path. New links keep it after the `#`. */
-  legacyToken?: string;
-}
-
 const HASH_TOKEN = /^#token=([0-9a-f]{64})$/;
 /** Where the page lives once the token is out of the address bar. */
 const CLEAN_PATH = '/invite';
 
 /**
- * Reads the token from the address (`/invite#token=...`, or the older path form) and removes it from the address bar and
+ * Reads the token from the address (`/invite#token=...`) and removes it from the address bar and
  * the history entry at once, so it is not left on screen, in a bookmark or in a Referer header on the next request.
  * Returns null when there is no usable token.
  */
-function takeTokenFromAddress(legacyToken: string | undefined): string | null {
-  const fromHash = HASH_TOKEN.exec(window.location.hash)?.[1];
-  const token = fromHash ?? (legacyToken !== undefined && /^[0-9a-f]{64}$/.test(legacyToken) ? legacyToken : null);
+function takeTokenFromAddress(): string | null {
+  const token = HASH_TOKEN.exec(window.location.hash)?.[1] ?? null;
   if (window.location.hash !== '' || window.location.pathname !== CLEAN_PATH) {
     window.history.replaceState(window.history.state, '', CLEAN_PATH);
   }
-  return token ?? null;
+  return token;
 }
 
 type Preview = { state: 'loading' } | { state: 'invalid' } | { state: 'error'; message: string } | { state: 'ready'; invite: InvitePreview };
@@ -51,7 +45,7 @@ type Preview = { state: 'loading' } | { state: 'invalid' } | { state: 'error'; m
  * The page behind an invitation (or access-reset) link: who invited you, the role, then the password.
  * Unknown, used, revoked and expired links all give the same friendly "link not valid" page.
  */
-export function InvitePage({ legacyToken }: InvitePageProps): React.JSX.Element {
+export function InvitePage(): React.JSX.Element {
   const router = useRouter();
   const [preview, setPreview] = useState<Preview>({ state: 'loading' });
   const [token, setToken] = useState<string | null>(null);
@@ -62,13 +56,13 @@ export function InvitePage({ legacyToken }: InvitePageProps): React.JSX.Element 
 
   // Read the token once, then take it out of the address bar.
   useEffect((): void => {
-    const found = takeTokenFromAddress(legacyToken);
+    const found = takeTokenFromAddress();
     if (found === null) {
       setPreview({ state: 'invalid' });
     } else {
       setToken(found);
     }
-  }, [legacyToken]);
+  }, []);
 
   useEffect((): (() => void) => {
     if (token === null) {

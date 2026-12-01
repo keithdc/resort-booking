@@ -107,6 +107,8 @@ const UNAUDITED_WRITES: Record<string, string> = {
   'POST /staff/houses/:houseId/calendar-links': 'CalendarLinksService writes calendar.link_added itself, in the same transaction as the link (docs/13 Round 8)',
   'POST /staff/calendar-links/:linkId/check': 'CalendarLinksService writes calendar.link_checked itself, in the same transaction as the changes the read made',
   'DELETE /staff/calendar-links/:linkId': 'CalendarLinksService writes calendar.link_removed itself, in the same transaction as the removal',
+  'POST /staff/calendar-links/:linkId/pause': 'CalendarLinksService writes calendar.link_paused itself, in the same transaction as the release of its nights',
+  'POST /staff/calendar-links/:linkId/resume': 'CalendarLinksService writes calendar.link_resumed itself, in the same transaction',
   'POST /staff/houses/:houseId/calendar-export/renew': 'CalendarLinksService writes calendar.export_link_renewed itself, in the same transaction as the new version',
   'POST /staff/reservations/:id/mark-paid': 'StaffBookingsService writes booking.marked_paid itself, in the same transaction as the update (docs/13 R6-05)',
   'POST /staff/properties/:propertyId/rate-periods/bulk/preview': 'a dry run: writes nothing',
@@ -134,10 +136,12 @@ const ROLE_MATRIX: Record<string, StaffRole[]> = {
   'POST /staff/houses/:houseId/calendar-links': ADMIN,
   'POST /staff/calendar-links/:linkId/check': ADMIN,
   'DELETE /staff/calendar-links/:linkId': ADMIN,
+  'POST /staff/calendar-links/:linkId/pause': ADMIN,
+  'POST /staff/calendar-links/:linkId/resume': ADMIN,
   'POST /staff/houses/:houseId/calendar-export/renew': ADMIN,
   'GET /staff/reservations/:id/notes': BOTH,
   'POST /staff/reservations/:id/notes': BOTH,
-  'DELETE /staff/reservations/:id/notes/:noteId': BOTH,
+  'DELETE /staff/reservations/:id/notes/:noteId': ADMIN,
   'GET /staff/refunds': BOTH,
   // The published extras of a property, for the New booking form (the full list with unpublished ones stays admin-only).
   'GET /staff/properties/:propertyId/booking-extras': BOTH,
@@ -234,9 +238,11 @@ const PUBLIC_STAFF_ROUTES = new Set([
   'POST /staff/logout',
   'GET /staff/register/status',
   'POST /staff/register',
-  'GET /staff/invites/:token/preview',
   'POST /staff/invites/preview',
   'POST /staff/invites/accept',
+  'POST /staff/password-reset/request',
+  'POST /staff/password-reset/preview',
+  'POST /staff/password-reset/complete',
 ]);
 
 const MODULES_DIR = join(__dirname, '../../modules');

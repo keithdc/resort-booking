@@ -4,11 +4,11 @@
  * @dependencies none
  */
 
-/** Routes a signed-out visitor may open: sign in, create a workspace, accept an invitation, the session cookie route, and the BFF proxy (which answers 401 JSON itself: a redirect to an HTML login page would be no use to a fetch). */
-const PUBLIC_PREFIXES: readonly string[] = ['/login', '/register', '/invite', '/api/session', '/api/proxy'];
+/** Routes a signed-out visitor may open: sign in, ask for or use a password reset link, create a workspace, accept an invitation, the session cookie route, and the BFF proxy (which answers 401 JSON itself: a redirect to an HTML login page would be no use to a fetch). */
+const PUBLIC_PREFIXES: readonly string[] = ['/login', '/forgot-password', '/reset-password', '/register', '/invite', '/api/session', '/api/proxy'];
 
 /** Routes shown on their own (no sidebar, no idle timer): the same pages minus the session route. */
-const BARE_PREFIXES: readonly string[] = ['/login', '/register', '/invite'];
+const BARE_PREFIXES: readonly string[] = ['/login', '/forgot-password', '/reset-password', '/register', '/invite'];
 
 function matches(prefix: string, path: string): boolean {
   return path === prefix || path.startsWith(`${prefix}/`);

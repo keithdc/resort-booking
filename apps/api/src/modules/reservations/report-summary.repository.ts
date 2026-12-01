@@ -167,6 +167,7 @@ export class ReportSummaryRepository {
       INNER JOIN inventory_blocks ib ON ib.id = dr.inventory_block_id
       WHERE ib.kind = 'reservation'
         AND ib.status = 'confirmed'
+        AND dr.released_at IS NULL
         AND ib.check_in < $2::date AND ib.check_out > $1::date
         AND ($3::uuid IS NULL OR ib.property_id = $3)
         AND ib.organization_id = $4::uuid

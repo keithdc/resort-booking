@@ -3,6 +3,7 @@
  * @feature calendar-sync
  */
 
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { Client, type PoolClient } from 'pg';
@@ -109,8 +110,12 @@ describe('CalendarSyncJob', () => {
 
   it('never throws: a failing pass is logged and the lock is still given back', async () => {
     const job = await build();
+    // The failure is expected here: the log line is checked instead of printed into the test output.
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation((): void => undefined);
     listDue.mockRejectedValue(new Error('db down'));
     await expect(job.run(later)).resolves.toEqual({ skipped: true, read: 0, failed: 0 });
     expect(query).toHaveBeenCalledWith('SELECT pg_advisory_unlock($1)', [CALENDAR_SYNC_LOCK_KEY]);
+    expect(logged).toHaveBeenCalledWith('Calendar sync pass failed; it will retry', 'db down');
+    logged.mockRestore();
   });
 });

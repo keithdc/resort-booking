@@ -60,7 +60,32 @@ Plus `properties`, `houses`, `cancellation_tiers`, `rate_periods` (public catalo
 
 ## Set it up in development
 
-The old single-URL setup keeps working (the API warns that it connects as a superuser). To move to the roles:
+The old single-URL setup keeps working (the API warns that it connects as a superuser). To move to the roles there are two ways: the one-command helper, or the manual steps below it.
+
+### The one-command helper (`npm run db:dev-roles`)
+
+Steps 2 to 4 of the manual list in one safe command, for a DEVELOPMENT database only (it refuses `NODE_ENV=production`). It changes the database server (roles, ownership, privileges) and **never writes `apps/api/.env`**: it prints the three lines to put there, with the new passwords, once.
+
+1. Make sure the database has its tables (start the API once, or `npm run migrate`) and that `DATABASE_ADMIN_URL` (or your current `DATABASE_URL`) is the **superuser** login of the development database.
+2. Dry run (changes nothing, says what it would do): `npm run db:dev-roles` from the repository root.
+3. Do it: `npm run db:dev-roles -- --apply`. It runs the role setup in one transaction and prints:
+
+   ```
+   DATABASE_URL=postgres://resort_app:<new password>@localhost:5433/resort_booking
+   MIGRATION_DATABASE_URL=postgres://resort_owner:<new password>@localhost:5433/resort_booking
+   READONLY_DATABASE_URL=postgres://resort_readonly:<new password>@localhost:5433/resort_booking
+   ```
+
+4. Copy those three lines into `apps/api/.env` (replace the old `DATABASE_URL`; keep a copy of the old one for the way back) and restart the API. It now starts as `resort_app`; pending migrations run as `resort_owner`.
+5. Check it: `npm run db:verify-roles` (the three lines must be in the environment, which `apps/api/.env` does).
+
+Good to know:
+- Running it again does NOT silently change your passwords: if the roles exist and you gave no passwords, it stops and explains. `--new-passwords` replaces them (the old ones stop working, so copy the new lines); setting `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD` and `DB_READONLY_PASSWORD` keeps the ones you choose.
+- It needs a superuser login. The app role is refused with a plain message.
+- **Rolling back to the single `resort` login:** put your old `DATABASE_URL` back in `apps/api/.env`, delete `MIGRATION_DATABASE_URL` and `READONLY_DATABASE_URL`, restart. Nothing in the data changes either way. (The roles and the table ownership stay on the server; harmless, and the next run of the helper reuses them.)
+- Tested only on throwaway databases (`dev-roles.integration.spec.ts`, plus one start of the API as the app role with a pending migration applied through `MIGRATION_DATABASE_URL`); your development database is only touched when YOU run it with `--apply`.
+
+### The manual steps
 
 1. Start the database containers (the compose file now publishes Postgres and Redis on `127.0.0.1` only; recreate them once
    with `docker compose up -d --force-recreate postgres redis` for the new binding to apply).

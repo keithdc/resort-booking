@@ -65,6 +65,7 @@ describe('CalendarLinksService', () => {
   const countForHouse = jest.fn();
   const insert = jest.fn();
   const remove = jest.fn();
+  const setEnabled = jest.fn();
   const claimCheck = jest.fn();
   const feedVersion = jest.fn();
   const bumpFeedVersion = jest.fn();
@@ -84,7 +85,7 @@ describe('CalendarLinksService', () => {
         { provide: CalendarFetcher, useValue: { check } },
         { provide: CalendarSyncService, useValue: { read, syncLink } },
         { provide: AuditService, useValue: { recordInTransaction, recordBy } },
-        { provide: CalendarLinksRepository, useValue: { findHouse, listForHouse, findById, countForHouse, insert, remove, claimCheck, feedVersion, bumpFeedVersion } },
+        { provide: CalendarLinksRepository, useValue: { findHouse, listForHouse, findById, countForHouse, insert, remove, setEnabled, claimCheck, feedVersion, bumpFeedVersion } },
       ],
     }).compile();
     service = moduleRef.get(CalendarLinksService);
@@ -102,6 +103,10 @@ describe('CalendarLinksService', () => {
     });
     remove.mockImplementation(async (_org: string, _id: string, audit: (client: PoolClient, removed: { houseId: string; label: string; source: string; released: number }) => Promise<void>) => {
       await audit(CLIENT, { houseId: HOUSE, label: 'Airbnb', source: 'airbnb', released: 2 });
+      return true;
+    });
+    setEnabled.mockImplementation(async (_org: string, _id: string, _enabled: boolean, audit: (client: PoolClient, changed: { houseId: string; label: string; source: string; released: number }) => Promise<void>) => {
+      await audit(CLIENT, { houseId: HOUSE, label: 'Airbnb', source: 'airbnb', released: 4 });
       return true;
     });
     claimCheck.mockResolvedValue(true);
@@ -279,6 +284,62 @@ describe('CalendarLinksService', () => {
       findById.mockResolvedValue(null);
       await expect(service.check(ADMIN, 'link-1')).rejects.toMatchObject({ status: 404 });
       expect(claimCheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pause and resume', () => {
+    it('pauses a link: its nights are released with the audit row in the same transaction (counts only), and nothing is read', async () => {
+      const result = await service.setPaused(ADMIN, 'link-1', true);
+
+      expect(setEnabled).toHaveBeenCalledWith('org-1', 'link-1', false, expect.any(Function));
+      expect(recordInTransaction).toHaveBeenCalledWith(CLIENT, { organizationId: 'org-1', staffUserId: 's-admin' }, 'calendar.link_paused', {
+        targetType: 'calendar_link',
+        targetId: 'link-1',
+        metadata: { source: 'airbnb', stayId: HOUSE, released: 4 },
+      });
+      expect(syncLink).not.toHaveBeenCalled();
+      expect(result.check).toBeNull();
+    });
+
+    it('resumes a paused link and reads it once straight away, so its nights are blocked again', async () => {
+      findById.mockResolvedValue(row({ enabled: false }));
+
+      const result = await service.setPaused(ADMIN, 'link-1', false);
+
+      expect(setEnabled).toHaveBeenCalledWith('org-1', 'link-1', true, expect.any(Function));
+      expect(recordInTransaction.mock.calls[0]?.[2]).toBe('calendar.link_resumed');
+      expect(syncLink).toHaveBeenCalledTimes(1);
+      expect(result.check).toMatchObject({ ok: true });
+    });
+
+    it('does nothing and writes no audit row when the link is already in that state', async () => {
+      await service.setPaused(ADMIN, 'link-1', false);
+      findById.mockResolvedValue(row({ enabled: false }));
+      await service.setPaused(ADMIN, 'link-1', true);
+
+      expect(setEnabled).not.toHaveBeenCalled();
+      expect(recordInTransaction).not.toHaveBeenCalled();
+    });
+
+    it('shows a paused link as "paused", whatever its last read said', async () => {
+      findById.mockResolvedValue(row({ enabled: false, lastStatus: 'ok' }));
+      const result = await service.setPaused(ADMIN, 'link-1', true);
+
+      expect(result.link.status).toBe('paused');
+      expect(result.link.enabled).toBe(false);
+    });
+
+    it('refuses "Check now" on a paused link, so a paused calendar cannot block nights again behind the scenes', async () => {
+      findById.mockResolvedValue(row({ enabled: false }));
+
+      await expect(service.check(ADMIN, 'link-1')).rejects.toMatchObject({ status: 409, response: { code: 'CALENDAR_LINK_PAUSED' } });
+      expect(syncLink).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 for a link of another workspace', async () => {
+      findById.mockResolvedValue(null);
+
+      await expect(service.setPaused(ADMIN, 'link-1', true)).rejects.toMatchObject({ status: 404 });
     });
   });
 

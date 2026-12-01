@@ -55,13 +55,12 @@ describe('InvitePage', () => {
     expect(window.location.href).not.toContain(TOKEN);
   });
 
-  it('still opens an older link with the token in the path, and removes it from the address bar', async () => {
+  it('does not open the removed older link shape: a token in the path is not read', async () => {
     window.history.replaceState(null, '', `/invite/${TOKEN}`);
-    render(<InvitePage legacyToken={TOKEN} />);
+    render(<InvitePage />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Join Atlantic Stays' })).toBeTruthy();
-    expect(api.fetchInvitePreview).toHaveBeenCalledWith(TOKEN);
-    expect(window.location.pathname).toBe('/invite');
+    expect(await screen.findByRole('heading', { level: 1, name: 'This link is not valid' })).toBeTruthy();
+    expect(api.fetchInvitePreview).not.toHaveBeenCalled();
     expect(window.location.href).not.toContain(TOKEN);
   });
 

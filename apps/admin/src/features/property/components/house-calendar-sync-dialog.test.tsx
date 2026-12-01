@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
   addCalendarLink: vi.fn(),
   checkCalendarLink: vi.fn(),
   removeCalendarLink: vi.fn(),
+  pauseCalendarLink: vi.fn(),
+  resumeCalendarLink: vi.fn(),
   renewCalendarExport: vi.fn(),
 }));
 const role = vi.hoisted(() => ({ isAdmin: true }));
@@ -93,6 +95,16 @@ describe('HouseCalendarSyncDialog', () => {
     expect(list.textContent).toContain('1 Jun → 3 Jun');
   });
 
+  it('tells in plain words what the other sites do: how often Airbnb reads our link, what it blocks, and that Booking.com does not always offer links', async () => {
+    renderDialog();
+    const facts = await screen.findByRole('list', { name: 'What to know about the other sites' });
+
+    expect(facts.textContent).toContain('about every 3 hours');
+    expect(facts.textContent).toContain('Refresh Calendar');
+    expect(facts.textContent).toContain('minimum stay, preparation time or advance notice also block this calendar');
+    expect(facts.textContent).toContain('Booking.com does not offer calendar links for every property');
+  });
+
   it('says "No links yet" and "Not read yet" for a new stay', async () => {
     api.fetchCalendarSync.mockResolvedValue(overview([]));
     renderDialog();
@@ -145,6 +157,18 @@ describe('HouseCalendarSyncDialog', () => {
       expect(await screen.findByText('That address leads to a private network, so it cannot be read.')).toBeTruthy();
       expect((screen.getByLabelText('Calendar link') as HTMLInputElement).value).toBe('https://intranet.example.com/calendar.ics');
     });
+
+    it('shows, in the same plain words, that an address is not on the allowed list', async () => {
+      api.addCalendarLink.mockRejectedValue(
+        new ApiRequestError('This address is not on the allowed list: calendars from that website are not accepted here yet. Ask whoever runs this system to add it.', 400, { code: 'CALENDAR_LINK_INVALID' }),
+      );
+      renderDialog();
+      await screen.findByRole('list', { name: 'Calendar links' });
+      await userEvent.type(screen.getByLabelText('Calendar link'), 'https://other-site.example.com/calendar.ics');
+      await userEvent.click(screen.getByRole('button', { name: 'Add and check' }));
+
+      expect(await screen.findByText(/This address is not on the allowed list/)).toBeTruthy();
+    });
   });
 
   describe('looking after a link', () => {
@@ -172,6 +196,38 @@ describe('HouseCalendarSyncDialog', () => {
 
       await waitFor(() => expect(api.removeCalendarLink).toHaveBeenCalledWith('l1'));
       expect(await screen.findByText('Link removed. Its nights are free again.')).toBeTruthy();
+    });
+
+    it('asks first, then pauses a link and says its nights are free and it is no longer read', async () => {
+      api.pauseCalendarLink.mockResolvedValue({ link: link({ enabled: false, status: 'paused' }), check: null });
+      renderDialog();
+      await screen.findByRole('list', { name: 'Calendar links' });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+      expect(api.pauseCalendarLink).not.toHaveBeenCalled();
+      const confirm = await screen.findByRole('dialog', { name: 'Pause the Airbnb link?' });
+      expect(confirm.textContent).toContain('free again straight away');
+      expect(confirm.textContent).toContain('could then clash');
+      await userEvent.click(within(confirm).getByRole('button', { name: 'Pause link' }));
+
+      await waitFor(() => expect(api.pauseCalendarLink).toHaveBeenCalledWith('l1'));
+      expect(await screen.findByText('Paused. This calendar is no longer read, and its nights are free again.')).toBeTruthy();
+    });
+
+    it('shows a paused link as Paused with Resume instead of Check now, and resumes it with the result of the read', async () => {
+      api.fetchCalendarSync.mockResolvedValue(overview([link({ enabled: false, status: 'paused' })]));
+      api.resumeCalendarLink.mockResolvedValue({ link: link(), check: CHECK });
+      renderDialog();
+      await screen.findByRole('list', { name: 'Calendar links' });
+
+      expect(screen.getByText('Paused')).toBeTruthy();
+      expect(screen.getByText('Not being read. Its nights are free for bookings here.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
+
+      await waitFor(() => expect(api.resumeCalendarLink).toHaveBeenCalledWith('l1'));
+      expect(await screen.findByText(/Resumed\. Found 14 busy ranges/)).toBeTruthy();
     });
 
     it('does nothing when the removal is cancelled', async () => {
@@ -242,6 +298,7 @@ describe('HouseCalendarSyncDialog', () => {
       expect(await screen.findByRole('list', { name: 'Calendar links' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Add and check' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
       expect(screen.queryByLabelText('Our calendar link')).toBeNull();
       expect(screen.queryByText('Send our bookings to other sites')).toBeNull();

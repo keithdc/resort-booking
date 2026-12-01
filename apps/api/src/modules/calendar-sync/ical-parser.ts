@@ -28,7 +28,6 @@ export interface ParseOptions {
 export interface ParseSkips {
   past: number;
   cancelled: number;
-  transparent: number;
   invalid: number;
   tooFar: number;
   extra: number;
@@ -41,6 +40,9 @@ export interface ParseResult {
   /** Plain notes for the admin (never the file's text). */
   warnings: string[];
 }
+
+/** What a person is told when the address gives back something that is not a calendar (a web page, a login screen, JSON). */
+export const NOT_A_CALENDAR = 'The address did not return a calendar file.';
 
 /** The file is not a calendar at all (for example a web page or a login screen). */
 export class CalendarParseError extends Error {
@@ -140,9 +142,9 @@ function uidFor(raw: string | undefined, start: string, end: string): string {
 export function parseIcal(text: string, options: ParseOptions): ParseResult {
   const lines = unfold(text);
   if (!lines.some((line) => line.trim().toUpperCase() === 'BEGIN:VCALENDAR')) {
-    throw new CalendarParseError('This is not a calendar file.');
+    throw new CalendarParseError(NOT_A_CALENDAR);
   }
-  const skipped: ParseSkips = { past: 0, cancelled: 0, transparent: 0, invalid: 0, tooFar: 0, extra: 0, recurring: 0 };
+  const skipped: ParseSkips = { past: 0, cancelled: 0, invalid: 0, tooFar: 0, extra: 0, recurring: 0 };
   const windowEnd = addDaysIso(options.today, options.maxDaysAhead);
   const ranges: BusyRange[] = [];
   const seen = new Set<string>();
@@ -161,10 +163,9 @@ export function parseIcal(text: string, options: ParseOptions): ParseResult {
       skipped.cancelled += 1;
       return;
     }
-    if (find('TRANSP')?.value.toUpperCase() === 'TRANSPARENT') {
-      skipped.transparent += 1;
-      return;
-    }
+    // Every other entry is busy, whatever its text says (the SUMMARY is never read: the other sites word it their own way,
+    // and a "free time" mark on an availability feed is more likely a mistake than an open night: a night wrongly kept
+    // blocked costs a booking, a night wrongly freed costs a double booking).
     const startLine = find('DTSTART');
     const start = startLine === undefined ? null : dateOf(startLine);
     if (start === null) {
@@ -233,7 +234,7 @@ export function parseIcal(text: string, options: ParseOptions): ParseResult {
     }
     if (current !== null) {
       const line = parseLine(text);
-      if (line !== null && ['UID', 'DTSTART', 'DTEND', 'DURATION', 'STATUS', 'TRANSP', 'RRULE'].includes(line.name)) {
+      if (line !== null && ['UID', 'DTSTART', 'DTEND', 'DURATION', 'STATUS', 'RRULE'].includes(line.name)) {
         current.push(line);
       }
     }

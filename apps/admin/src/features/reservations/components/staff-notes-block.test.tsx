@@ -98,7 +98,7 @@ describe('StaffNotesBlock', () => {
     expect(onChanged).not.toHaveBeenCalled();
   });
 
-  it('offers Remove only on notes the person may remove, and asks first', async () => {
+  it('offers Remove only where the API says the person may (admins), and asks first', async () => {
     const user = userEvent.setup();
     api.fetchStaffBookingNotes.mockResolvedValue([note({ id: 'mine' }), note({ id: 'theirs', body: 'A colleague wrote this', canDelete: false })]);
     api.removeStaffBookingNote.mockResolvedValue(undefined);
@@ -115,6 +115,25 @@ describe('StaffNotesBlock', () => {
     await waitFor(() => expect(screen.queryByText('Deposit of 50 EUR taken')).toBeNull());
     expect(screen.getByText('A colleague wrote this')).toBeTruthy();
     expect(onChanged).toHaveBeenLastCalledWith(1, '2026-12-01T10:00:00.000Z');
+  });
+
+  it('shows an employee no Remove button at all, not even on their own note', async () => {
+    api.fetchStaffBookingNotes.mockResolvedValue([note({ id: 'mine', canDelete: false })]);
+    render(<StaffNotesBlock bookingId="b1" onChanged={onChanged} />);
+    await screen.findByRole('list', { name: 'Staff notes on this booking' });
+
+    expect(screen.queryByRole('button', { name: 'Remove note' })).toBeNull();
+    expect(screen.getByText('Deposit of 50 EUR taken')).toBeTruthy();
+  });
+
+  it('tells an admin the note is hidden from the list but kept in the record', async () => {
+    const user = userEvent.setup();
+    api.fetchStaffBookingNotes.mockResolvedValue([note()]);
+    render(<StaffNotesBlock bookingId="b1" onChanged={onChanged} />);
+    await screen.findByRole('list', { name: 'Staff notes on this booking' });
+    await user.click(screen.getByRole('button', { name: 'Remove note' }));
+
+    expect((await screen.findByRole('dialog')).textContent).toContain('hidden from the list but kept in the record');
   });
 
   it('shows a friendly message when the notes cannot be loaded', async () => {

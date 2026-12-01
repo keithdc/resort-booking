@@ -2,11 +2,13 @@
 
 One place for everything that is **not built yet** or **waiting for an owner decision**. Written in plain words so the owner can read it. Details live in the doc named in brackets. When something here is done or decided, delete the line (or move it to the doc that describes the feature) so this file stays short.
 
-Last reviewed after the search-visibility round.
+Last reviewed after round 10 (the owner's answers to the open decisions, 1 December 2026).
 
 ## 1. Not built yet
 
-### 1.1 Card payment link for bookings made by staff (phase 2)
+> **Paused (owner decision, December 2026):** real payments (Stripe, the card payment link), the guest emails and the production keys wait until the owner knows which payment method the client will use. Nothing below in 1.1, 1.2 and 1.3 is being worked on. The go-live checklist in section 5 still lists them, so nothing is forgotten.
+
+### 1.1 Card payment link for bookings made by staff (phase 2): PAUSED until the payment method is known
 
 Today an admin or employee can make a booking **paid at the hotel** (pending until someone ticks Paid). The **Credit card** option in the New booking dialog is shown greyed out ("Payment link: coming soon"). Agreed direction: the staff member creates the booking, the dates are held, and the guest gets a **link to pay by card** on a secure payment page. No card numbers ever touch our system.
 
@@ -21,7 +23,7 @@ What the design must settle first:
 - **Confirming.** The payment webhook confirms the booking (the existing late-success and idempotency rules in `docs/14` apply). Staff can also mark it paid by hand if the guest pays another way.
 - **Refunds and date changes.** After a successful card payment the booking behaves like a normal online booking.
 
-### 1.2 Real Stripe
+### 1.2 Real Stripe: PAUSED until the payment method is known
 
 The payment code runs on a **mock** provider today (`docs/05`, `docs/14`). The real adapter must:
 
@@ -30,9 +32,9 @@ The payment code runs on a **mock** provider today (`docs/05`, `docs/14`). The r
 - verify webhook signatures with the live secret, and be tested against Stripe's test mode before any live key is set;
 - store only the provider reference, never card data.
 
-### 1.3 Emails to the guest
+### 1.3 Emails to the guest: PAUSED until the payment method is known
 
-Guest booking **confirmation**, **hold expiry** and **cancellation/refund** emails are not built. Only staff invitation and reset emails exist (`docs/12-email.md`).
+Guest booking **confirmation**, **hold expiry** and **cancellation/refund** emails are not built. Only the staff emails exist: invitation, access reset and "forgot your password" (`docs/12-email.md`).
 
 ### 1.3a Calendar sync with Airbnb and other sites (iCal): built, to be tested with the real sites
 
@@ -45,7 +47,10 @@ Built (docs/04 "Calendar sync with Airbnb and other sites", docs/13 section 15, 
 - Nights imported from one site are not passed on to another site (for example Airbnb to Booking.com): each site only learns about bookings made here and manual blocks.
 - iCal carries dates only: no prices, messages, guest names or reviews.
 - If double bookings still happen, the next step is a **channel manager** (a paid service that talks to Airbnb's own interface and updates in minutes, such as Smoobu, Lodgify, Hostaway or Guesty; check current prices and Airbnb's rules). It would replace the calendar links; our app would connect to it.
-- Ideas, not planned: a switch to pause a link without removing it (the field exists), an email when a clash appears, forwarding between sites.
+- Built after the owner's answers (round 10, `docs/13` section 16): a **pause switch** per link (admin; pausing frees the link's nights at once, resuming reads it right away), every entry counts as busy whatever its text says, plainer messages, and the facts from Airbnb's own page on the screen. **Airbnb says** (https://www.airbnb.com/help/article/99): it refreshes imported calendars about every 3 hours (the host can press "Refresh Calendar"), accepts only addresses ending in `.ics` (ours do), imports up to 2 years, cannot pause an imported calendar, and its calendar also holds nights it blocks for minimum stay, preparation time and advance notice, so those nights block ours too. **Booking.com** does not offer calendar links for every property (we found no current official page, only third-party guides).
+- **Host allow-list:** off by default in code. Recommended production value for now: `CALENDAR_ALLOWED_HOSTS=www.airbnb.com` (add Booking.com's real host once the owner has a link; do not guess it; if a link from another Airbnb domain is refused, add that domain).
+- **No email on a clash for now** (the notice on the stay and on the Reports home stays). Later option, only after guest emails exist: one daily summary email, sent only when there are clashes.
+- Still ideas, not planned: forwarding nights between sites.
 
 ### 1.4 Booking features: decided to keep simple
 
@@ -55,7 +60,7 @@ Not planned, on purpose (owner decision, keep the app easy to use): switching to
 
 - **Refactoring pass:** low priority. Only do it when a file gets in the way of a change.
 - **Browser testing of the recent admin screens:** low priority, owner will test over time (`docs/16-manual-test-guide.md` sections 14 and 15).
-- **Least-privilege roles in development:** the dev database still uses one owner role. Switching to `resort_owner` / `resort_app` / `resort_readonly` as in `docs/11-database-access.md` would catch permission mistakes earlier.
+- **Least-privilege roles in development:** the helper is built (`npm run db:dev-roles`, dry run by default, `--apply` to do it; `docs/11` explains the steps and the way back). It has not been run on the owner's own development database: the owner switches when ready. It would catch permission mistakes earlier.
 
 ### 1.6 Search visibility: steps outside the code
 
@@ -119,18 +124,21 @@ Numbers refer to the doc that explains the question.
 
 Done in round 6 (`docs/13` section 11): the maintenance switch for the table owner only, 64-bit report sums, the invitation token after the `#`, scrypt N=2^17 with rehash on sign-in, audit rows in the same transaction for money and permission actions, and the password for bank or email changes. Still open from that round:
 
-- **Remove the older invitation link shape** (`/invite/<token>` and `GET /staff/invites/:token/preview`) with the next release; they only exist so links already handed out still open.
+- **The older invitation link shape** (`/invite/<token>` and `GET /staff/invites/:token/preview`) is removed (round 10): links issued before round 6 stop working (use Team > New link).
 - **Audit rows in the same transaction:** done for every staff action except the refund retry (it waits for the payment provider) and the sign-in events (`docs/13` section 14, Round 8).
 
-- **R5-09 employees and totals** (`docs/13` section 9): an employee without money access still sees extras prices and a staff booking's total on the booking card (only reports hide money). Hide, or accept?
-- **Hidden staff notes** (`docs/13` section 10): hidden notes keep their text until the booking is anonymised. Scrub sooner (for example 30 days after hiding)?
+- **Decided (owner, 1 December 2026):**
+  - **Employees see totals and extras prices** on the booking card (R5-09 accepted: "they are the ones that manage the app"). Reports still hide money from employees without refund access.
+  - **Staff notes are the team's log:** only an admin can remove a note, an employee cannot, and hidden text is kept as the record (erased only when the booking is anonymised). Built, `docs/13` R10-01.
+  - **A cancelled booking gives its coupon use back.** Built, `docs/13` R10-02, migration 048.
+  - **Everyone can reset their password at the login page with their email.** Built, `docs/13` R10-03, migration 049; it needs the email system (`docs/12`) in production. Without it an admin issues a link (Team > Reset access). This closes R2-27.
+  - **`POST /holds` when Redis is down: fail OPEN** (keep taking bookings). The database itself prevents a double booking (the exclusion constraint on active and confirmed nights, and the hold's expiry time in the database); Redis only supplies rate limits and a fast timer. No change needed (R2-13).
+  - **No new batch jobs are needed** to check pending things: the hold sweeper, the session sweeper, the refund reconciler, the calendar sync and the retention command already exist.
+  - **Session limits stay:** 30 minutes idle, 12 hours for employees, 8 hours for admins (R2-08).
+  - **Seed data out of the migrations (S-25)** stays on the go-live checklist: do it before launch (step 3 below), not now.
 - **One operator or several** on one deployment, and who owns the public property slug (R2-02). `GET /identity/organization` returns the first organization today.
 - **A distinct `owner` role above `admin`?** (R2-10)
-- **Session limits** (R2-08): 30 minutes idle, 12 hours employees, 8 hours admins. Confirm or change.
 - **Refund amount cap per person:** today refund access is all or nothing, set by an admin (R2-01).
-- **POST /holds when Redis is down** (R2-13): keep taking bookings (fail open) or stop (fail closed)?
-- **Seed data out of the migrations** (S-25): demo properties are created by a migration today.
-- **Emailed admin password reset** with a second step, or a documented operator procedure (R2-27).
 - **`late_payment` refunds** record the initiator as "system"; confirm the wording the accountant wants.
 - **Employee audit row** when someone's two-factor secret cannot be read (today: a log line only).
 
@@ -143,7 +151,7 @@ Done in round 6 (`docs/13` section 11): the maintenance switch for the table own
 
 ### 2.3 Product
 
-- **Does a cancelled booking give its coupon use back?** Today it does not: a cancelled booking still counts toward the use limit and toward "once per guest" (the same rule, as built). A guest who cancelled a welcome-code booking cannot use the code again with the same email. If the owner wants the use returned on cancellation, it is one change in the cancel path (delete the redemption rows of the cancelled booking) and it would apply to the use limit too.
+- **Cancellations made before migration 048** still hold their coupon use (only new cancellations release it). If the owner wants the old ones released too, it is one statement run by the owner role (`UPDATE discount_redemptions SET released_at = now() FROM inventory_blocks b WHERE b.id = inventory_block_id AND b.status = 'cancelled' AND released_at IS NULL`); ask before running it.
 
 - **Extras prices:** the two default extras ("Baby mattress / travel cot", "Extra pillows") are created at EUR 0, on request. Set real prices per property.
 - **Percent change fee on a date change** includes extras (same base as a cancellation refund). Confirmed as is.
@@ -157,6 +165,7 @@ Done in round 6 (`docs/13` section 11): the maintenance switch for the table own
 ## 4. Known caveats
 
 - The **QR code for two-step verification** was scanned with a real authenticator app by the owner and works.
+- `npm run test:full` runs with no errors on the owner's machine (confirmed December 2026). Messages that look like errors in its output (a failed audit row, "db down" in the calendar sync) come from tests that break things on purpose; the noisiest are now silenced.
 - **Real email** (Resend) has been tested only with mocks. Send one real invitation once the key and domain are set.
 - **Encrypted backups** (the `age` and `gpg` paths in `scripts/backup-db.sh`) and `shellcheck` have not been exercised.
 - The **guest checkout after Pay** and the cancel dialogs are tested at component level only.
@@ -169,7 +178,7 @@ Do these in order. Do not announce the site before every box is ticked.
 
 1. **Money:** the real Stripe adapter (section 1.2) tested in Stripe test mode, then live keys, webhook secret set, a real small payment and a real refund made and checked in the Stripe dashboard.
 2. **Guest emails:** booking confirmation, hold expiry and cancellation or refund emails (section 1.3). Resend domain verified.
-3. **Production settings:** `NODE_ENV=production`, no mock payments, strong secrets in the host's secret store, the app running as `resort_app` only, migrations run by the owner role, two-step verification on every admin.
+3. **Production settings:** `NODE_ENV=production`, no mock payments, strong secrets in the host's secret store, the app running as `resort_app` only, migrations run by the owner role, two-step verification on every admin (a reset email never switches it off, so it is the protection against a stolen mailbox), `RESEND_API_KEY`, `MAIL_FROM` and `ADMIN_APP_URL` set so "Forgot your password?" can email people (`docs/12`), and the **demo data taken out of the migrations** (the sample properties, discounts and staff accounts of early migrations: decide what to keep, move the rest to a development-only seed, S-25).
 4. **Backups and monitoring:** daily backups, one restore drill done, an uptime monitor with phone alerts, alerts for stuck refunds and failed webhooks (`docs/15`, `docs/14`).
 5. **Legal pages:** terms and cancellation policy, privacy notice, cookie notice, company and VAT details, tourist tax if it applies, the model for guest data requests (`docs/05`, `docs/15`).
 6. **Content:** real photos and descriptions for every stay, real prices and extras, house rules, check-in instructions, a phone or WhatsApp number guests can reach.

@@ -40,7 +40,7 @@ const SELECT = `
     COALESCE(r.used, 0)::int AS redemptions
   FROM discounts d
   LEFT JOIN (
-    SELECT discount_id, count(*) AS used FROM discount_redemptions GROUP BY discount_id
+    SELECT discount_id, count(*) AS used FROM discount_redemptions WHERE released_at IS NULL GROUP BY discount_id
   ) r ON r.discount_id = d.id
 `;
 
@@ -203,7 +203,7 @@ export class DiscountsRepository {
       SELECT DISTINCT r.discount_id
       FROM discount_redemptions r
       JOIN discounts d ON d.id = r.discount_id AND d.once_per_guest
-      WHERE r.discount_id = ANY($1::uuid[]) AND r.email_key = $2
+      WHERE r.discount_id = ANY($1::uuid[]) AND r.email_key = $2 AND r.released_at IS NULL
         AND ($3::uuid IS NULL OR r.inventory_block_id <> $3::uuid)
       `;
     const params = [discountIds, emailKey, exceptBookingId];

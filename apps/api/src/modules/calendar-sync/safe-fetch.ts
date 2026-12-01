@@ -217,7 +217,7 @@ export function validateCalendarUrl(raw: string, allowedHosts: readonly string[]
   }
   const allowed = allowedHosts.map((name) => name.trim().toLowerCase()).filter((name) => name !== '');
   if (allowed.length > 0 && !allowed.some((name) => host === name || host.endsWith(`.${name}`))) {
-    throw new CalendarFetchError('invalid_link', 'Calendars from that website are not allowed here. Ask whoever runs this system.');
+    throw new CalendarFetchError('invalid_link', 'This address is not on the allowed list: calendars from that website are not accepted here yet. Ask whoever runs this system to add it.');
   }
   return url;
 }
@@ -276,7 +276,7 @@ export async function fetchCalendarText(raw: string, deps: FetchDependencies, li
     }
     const type = response.headers['content-type'];
     if (type !== undefined && !ACCEPTED_TYPES.test(type.trim())) {
-      throw new CalendarFetchError('not_calendar', 'That address did not return a calendar. It may be a web page: copy the calendar link, not the page address.');
+      throw new CalendarFetchError('not_calendar', 'The address did not return a calendar file. It may be a web page: copy the calendar link, not the page address.');
     }
     return response.body.toString('utf8');
   }

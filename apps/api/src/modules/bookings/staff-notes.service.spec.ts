@@ -15,7 +15,6 @@ import { StaffNotesService } from './staff-notes.service';
 
 const ADMIN: StaffAccount = { id: 'admin-1', organizationId: 'org-1', fullName: 'Ada Admin', email: 'a@example.com', role: 'admin', organizationName: 'Org', canManageRefunds: true };
 const EMPLOYEE: StaffAccount = { ...ADMIN, id: 'emp-1', fullName: 'Eve Employee', email: 'e@example.com', role: 'employee', canManageRefunds: false };
-const OTHER_EMPLOYEE: StaffAccount = { ...EMPLOYEE, id: 'emp-2', fullName: 'Oz Other' };
 
 function row(overrides: Partial<NoteRow> = {}): NoteRow {
   return { id: 'n1', inventory_block_id: 'b1', body: 'Deposit 50 EUR paid', created_by_staff_id: 'emp-1', author_name: 'Eve Employee', created_at: new Date('2026-12-01T10:00:00Z'), ...overrides };
@@ -52,13 +51,13 @@ describe('StaffNotesService', () => {
   });
 
   describe('list', () => {
-    it('returns the notes newest first with author and a per-viewer canDelete', async () => {
+    it('returns the notes newest first with author, and only an admin may delete (canDelete)', async () => {
       repo.list.mockResolvedValue([row({ id: 'n2', created_by_staff_id: 'emp-2', author_name: 'Oz Other' }), row()]);
 
       const asEmployee = await service.list(EMPLOYEE, 'b1');
       const asAdmin = await service.list(ADMIN, 'b1');
 
-      expect(asEmployee.map((note) => [note.id, note.authorName, note.canDelete])).toEqual([['n2', 'Oz Other', false], ['n1', 'Eve Employee', true]]);
+      expect(asEmployee.map((note) => [note.id, note.authorName, note.canDelete])).toEqual([['n2', 'Oz Other', false], ['n1', 'Eve Employee', false]]);
       expect(asAdmin.every((note) => note.canDelete)).toBe(true);
       expect(asEmployee[0]).toMatchObject({ bookingId: 'b1', createdAt: '2026-12-01T10:00:00.000Z' });
       expect(repo.list).toHaveBeenCalledWith('org-1', 'b1');
@@ -108,7 +107,7 @@ describe('StaffNotesService', () => {
       const note = await service.add(EMPLOYEE, 'b1', 'Deposit 50 EUR paid');
 
       expect(repo.insert).toHaveBeenCalledWith({ organizationId: 'org-1', propertyId: 'prop-1', bookingId: 'b1', body: 'Deposit 50 EUR paid', staffId: 'emp-1' }, expect.any(Function));
-      expect(note).toMatchObject({ id: 'n1', canDelete: true });
+      expect(note).toMatchObject({ id: 'n1', canDelete: false });
       expect(limiter.check).toHaveBeenCalledWith('emp-1');
     });
 
@@ -137,13 +136,12 @@ describe('StaffNotesService', () => {
   });
 
   describe('remove', () => {
-    it('lets an employee hide their own note', async () => {
+    it('refuses an employee, even for their own note: notes are the team\'s record', async () => {
       repo.find.mockResolvedValue(row());
-      repo.hide.mockResolvedValue(true);
 
-      await service.remove(EMPLOYEE, 'b1', 'n1');
-
-      expect(repo.hide).toHaveBeenCalledWith('org-1', 'b1', 'n1', 'emp-1', expect.any(Function));
+      await expect(service.remove(EMPLOYEE, 'b1', 'n1')).rejects.toMatchObject({ status: 403, response: { code: 'NOTE_ADMIN_ONLY' } });
+      expect(repo.hide).not.toHaveBeenCalled();
+      expect(limiter.check).not.toHaveBeenCalled();
     });
 
     it('hands the repository an audit writer for the SAME transaction: who, the booking and the note id, never the text', async () => {
@@ -154,22 +152,15 @@ describe('StaffNotesService', () => {
         return true;
       });
 
-      await service.remove(EMPLOYEE, 'b1', 'n1');
+      await service.remove(ADMIN, 'b1', 'n1');
 
       expect(recordInTransaction).toHaveBeenCalledTimes(1);
       const [usedClient, actor, action, details] = recordInTransaction.mock.calls[0] ?? [];
       expect(usedClient).toBe(client);
-      expect(actor).toEqual({ organizationId: 'org-1', staffUserId: 'emp-1' });
+      expect(actor).toEqual({ organizationId: 'org-1', staffUserId: ADMIN.id });
       expect(action).toBe('booking.note_removed');
       expect(details).toMatchObject({ targetType: 'booking', targetId: 'b1', metadata: { bookingId: 'b1', noteId: 'n1' } });
       expect(JSON.stringify(details)).not.toContain('Deposit');
-    });
-
-    it('answers 404 (not 403) when an employee tries to hide a colleague\'s note, and hides nothing', async () => {
-      repo.find.mockResolvedValue(row());
-
-      await expect(service.remove(OTHER_EMPLOYEE, 'b1', 'n1')).rejects.toMatchObject({ response: { code: 'NOTE_NOT_FOUND' } });
-      expect(repo.hide).not.toHaveBeenCalled();
     });
 
     it('lets an admin hide any note of the workspace', async () => {

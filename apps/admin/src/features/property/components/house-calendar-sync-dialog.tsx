@@ -7,6 +7,8 @@
 'use client';
 
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
+import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
+import PlayArrowOutlinedIcon from '@mui/icons-material/PlayArrowOutlined';
 import RefreshOutlinedIcon from '@mui/icons-material/RefreshOutlined';
 import SyncOutlinedIcon from '@mui/icons-material/SyncOutlined';
 import type { CalendarImportSource, HouseSummary, StayCalendarLink } from '@resort-booking/shared-types';
@@ -43,6 +45,7 @@ const STATUS_CHIP = {
   ok: { label: 'Working', color: 'success' },
   problem: { label: 'Problem', color: 'error' },
   never: { label: 'Not read yet', color: 'default' },
+  paused: { label: 'Paused', color: 'warning' },
 } as const;
 
 /**
@@ -55,6 +58,7 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
   const isAdmin = useIsAdmin();
   const compact = useCompactLayout();
   const [removing, setRemoving] = useState<StayCalendarLink | null>(null);
+  const [pausing, setPausing] = useState<StayCalendarLink | null>(null);
   const [renewing, setRenewing] = useState(false);
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const feed = state.sync?.exportFeed ?? null;
@@ -95,6 +99,11 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
               Paste the calendar link from Airbnb, Booking.com or another site. The nights they show as busy are blocked here, so nobody can book them twice. The
               calendar is read about every 15 minutes. A booking made here is never removed because of it.
             </Typography>
+            <Box component="ul" aria-label="What to know about the other sites" sx={{ m: 0, mb: 1.5, pl: 2.5, color: 'text.secondary', typography: 'body2' }}>
+              <li>Airbnb reads our link about every 3 hours. In Airbnb you can press “Refresh Calendar” on the connected calendar to speed it up.</li>
+              <li>Nights Airbnb blocks for minimum stay, preparation time or advance notice also block this calendar.</li>
+              <li>Booking.com does not offer calendar links for every property: if you cannot find the option there, it is not available for that property.</li>
+            </Box>
             {state.sync === null && state.loading ? (
               <Skeleton variant="rounded" height={86} aria-label="Loading calendar links" />
             ) : state.sync !== null && state.sync.links.length === 0 ? (
@@ -130,9 +139,20 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
                       ) : null}
                       {isAdmin ? (
                         <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                          <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <SyncOutlinedIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => void state.check(link.id)}>
-                            Check now
-                          </Button>
+                          {link.enabled ? (
+                            <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <SyncOutlinedIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => void state.check(link.id)}>
+                              Check now
+                            </Button>
+                          ) : (
+                            <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <PlayArrowOutlinedIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => void state.resume(link.id)}>
+                              Resume
+                            </Button>
+                          )}
+                          {link.enabled ? (
+                            <Button size="small" startIcon={<PauseCircleOutlineIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => setPausing(link)}>
+                              Pause
+                            </Button>
+                          ) : null}
                           <Button size="small" color="error" disabled={state.working !== null} onClick={(): void => setRemoving(link)}>
                             Remove
                           </Button>
@@ -240,6 +260,24 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
         }}
       >
         The nights this link blocked are free again straight away, so guests can book them. Bookings made here are not touched. You can add the link again later.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={pausing !== null}
+        title={`Pause the ${pausing?.label ?? ''} link?`}
+        confirmLabel="Pause link"
+        destructive
+        pending={state.working !== null}
+        onClose={(): void => setPausing(null)}
+        onConfirm={(): void => {
+          const target = pausing;
+          setPausing(null);
+          if (target !== null) {
+            void state.pause(target.id);
+          }
+        }}
+      >
+        The nights this link blocks are free again straight away, so guests can book them here. A booking made on the other site in the meantime could then clash
+        with one made here. Resume reads the calendar again at once. The link itself is kept.
       </ConfirmDialog>
       <ConfirmDialog
         open={renewing}

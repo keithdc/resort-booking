@@ -1,6 +1,6 @@
 # Email (Resend)
 
-The API can email staff invitation and access-reset links through [Resend](https://resend.com). It is optional: the admin can always **copy the one-time link and send it themselves**.
+The API can email staff invitation, access-reset and **"forgot your password"** links through [Resend](https://resend.com). It is optional: the admin can always **copy the one-time link and send it themselves**.
 
 ## What it does
 
@@ -8,6 +8,15 @@ The API can email staff invitation and access-reset links through [Resend](https
 - The invitation or reset is created FIRST, then the email is attempted. A mail problem never fails the invite: the response carries `emailStatus` (`sent`, `failed`, `not_configured`; absent when the admin did not ask for an email) and the screen says what happened.
 - The email is plain HTML plus text. Every value (names, workspace) is HTML-escaped. The link is `${ADMIN_APP_URL}/invite#token=${token}` (the token after the `#`, so no server or Referer header ever sees it; docs/13 R6-03), works once, and the email says when it expires and "if you did not expect this, ignore it".
 - Code: `apps/api/src/shared/mail/` (provider-agnostic `MailService`, `ResendMailer`, a no-op `NotConfiguredMailer`) and `apps/api/src/modules/team/team-mail.ts` (templates).
+
+## Forgot your password (login page, everyone)
+
+- The login page has **Forgot your password?** (admins and employees alike). The person types their email and always sees the same answer ("If that address has an account, we have sent a link"), whether or not the address has an account: nothing on the page or in its timing tells a caller who has an account (`docs/13` section 16, R10-03).
+- If the address belongs to an **active** account, one email goes out (after the answer): fixed subject **"Reset your password"**, a button and the plain address `${ADMIN_APP_URL}/reset-password#token=${token}` (the token after the `#`), when it stops working (an hour, `PASSWORD_RESET_TTL_MINUTES`) and "if you did not ask for this, ignore it". It names no workspace and no person. Code: `apps/api/src/modules/identity/password-reset-mail.ts`.
+- The link works once; asking again closes the earlier links. Choosing a new password ends every session of the account and does NOT switch two-step verification off (the next sign-in still asks for the code).
+- Limits (Redis): 10 requests an hour per network (`PASSWORD_RESET_IP_LIMIT` / `_WINDOW_SECONDS`, over it the answer is 429), and 3 emails an hour per address (`PASSWORD_RESET_EMAIL_*`): over the limit, or Redis down, no email goes out and the answer is still the same.
+- **Without email set up** (no `RESEND_API_KEY`, as in development): the page answers the same, the link is saved but nobody gets it, and the server logs one plain warning (no address, no link). An admin can still hand the person a link: Team > **Reset access**. In production set `RESEND_API_KEY`, `MAIL_FROM` and `ADMIN_APP_URL` before launch, or the forgot-password page cannot help anyone.
+- A mail failure never changes the public answer; the log has the error class only.
 
 ## Settings (`apps/api/.env`)
 
@@ -18,6 +27,10 @@ The API can email staff invitation and access-reset links through [Resend](https
 | `ADMIN_APP_URL` | Required with the key. Base address of the admin site, e.g. `http://localhost:3001`. http(s) only; **https in production**. |
 | `INVITE_EMAIL_ORG_LIMIT` / `_WINDOW_SECONDS` | Emails per workspace (default 30 per hour). |
 | `INVITE_EMAIL_RECIPIENT_LIMIT` / `_WINDOW_SECONDS` | Emails per recipient address (default 4 per hour), so the endpoint cannot spam a person. |
+| `PASSWORD_RESET_TTL_MINUTES` | How long a forgot-password link works (default 60, 5 to 1440). |
+| `PASSWORD_RESET_IP_LIMIT` / `_WINDOW_SECONDS` | Reset requests per network (default 10 per hour). |
+| `PASSWORD_RESET_EMAIL_LIMIT` / `_WINDOW_SECONDS` | Reset emails per address (default 3 per hour). |
+| `PASSWORD_RESET_USE_LIMIT` / `_WINDOW_SECONDS` | Opening or using links per network (default 30 per hour). |
 
 Startup refuses a key without a usable `MAIL_FROM` or `ADMIN_APP_URL` (and http in production). With no key and no variables nothing is checked and nothing changes.
 

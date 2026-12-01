@@ -66,26 +66,6 @@ describe('RegistrationController', () => {
     expect(preview).toHaveBeenCalledWith(TOKEN, { ip: '203.0.113.7', requestId: 'req-1' });
   });
 
-  it('previews an invitation with the caller IP', async () => {
-    preview.mockResolvedValue({ organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false });
-
-    await expect(controller.preview(TOKEN, request())).resolves.toEqual({
-      status: 'ok',
-      data: { organizationName: 'Humphreys', fullName: 'New Person', email: 'new@example.com', role: 'employee', isReset: false },
-    });
-
-    expect(preview).toHaveBeenCalledWith(TOKEN, { ip: '203.0.113.7', requestId: 'req-1' });
-  });
-
-  it.each(['abc', 'g'.repeat(64), 'B'.repeat(64), `${TOKEN}0`, '../../etc/passwd'])(
-    'answers the usual 404 INVITE_INVALID for the impossible token %j without touching the service',
-    async (token) => {
-      await expect(controller.preview(token, request())).rejects.toMatchObject({ status: 404, response: { code: 'INVITE_INVALID' } });
-
-      expect(preview).not.toHaveBeenCalled();
-    },
-  );
-
   it('accepts an invitation with the caller IP', async () => {
     accept.mockResolvedValue(SESSION);
     const body: AcceptInviteDto = { token: TOKEN, password: 'Correct-Horse-9' };
@@ -96,7 +76,7 @@ describe('RegistrationController', () => {
   });
 
   it('has no staff guard: these routes are public on purpose', () => {
-    for (const handler of [controller.status, controller.register, controller.preview, controller.previewByBody, controller.accept]) {
+    for (const handler of [controller.status, controller.register, controller.previewByBody, controller.accept]) {
       expect(Reflect.getMetadata('__guards__', handler)).toBeUndefined();
     }
     expect(Reflect.getMetadata('__guards__', RegistrationController)).toBeUndefined();

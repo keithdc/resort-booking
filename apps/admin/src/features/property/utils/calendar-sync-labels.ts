@@ -44,6 +44,9 @@ export function timeAgo(iso: string | null, now: Date = new Date()): string {
 
 /** The one line under a link's name: when it was last read, and how many busy ranges it holds. */
 export function linkSummary(link: StayCalendarLink, now: Date = new Date()): string {
+  if (link.status === 'paused') {
+    return 'Not being read. Its nights are free for bookings here.';
+  }
   if (link.status === 'never') {
     return 'Not read yet';
   }

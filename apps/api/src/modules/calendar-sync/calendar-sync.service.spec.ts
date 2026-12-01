@@ -110,7 +110,7 @@ describe('CalendarSyncService.syncLink', () => {
   it('records a failure with a plain sentence and never throws, whatever goes wrong', async () => {
     for (const failure of [
       new CalendarFetchError('refused', 'The other site did not give the calendar.'),
-      new CalendarParseError('This is not a calendar file.'),
+      new CalendarParseError('The address did not return a calendar file.'),
       new Error(`connect ECONNREFUSED ${URL_TEXT}`),
     ]) {
       recordResult.mockClear();

@@ -28,6 +28,22 @@ export function checkCalendarLink(linkId: string): Promise<LinkWithCheck> {
   return mutateStaffApiOk<LinkWithCheck>(`/staff/calendar-links/${encodeURIComponent(linkId)}/check`, 'POST');
 }
 
+/** The answer to pausing or resuming: the link, and (only when it was resumed) the read that was made at once. */
+export interface LinkWithOptionalCheck {
+  link: StayCalendarLink;
+  check: CalendarCheckResult | null;
+}
+
+/** Stops reading a link and frees its nights at once. The address is kept. */
+export function pauseCalendarLink(linkId: string): Promise<LinkWithOptionalCheck> {
+  return mutateStaffApiOk<LinkWithOptionalCheck>(`/staff/calendar-links/${encodeURIComponent(linkId)}/pause`, 'POST');
+}
+
+/** Reads a paused link again, right away. */
+export function resumeCalendarLink(linkId: string): Promise<LinkWithOptionalCheck> {
+  return mutateStaffApiOk<LinkWithOptionalCheck>(`/staff/calendar-links/${encodeURIComponent(linkId)}/resume`, 'POST');
+}
+
 /** Removes a link; its nights are free again. */
 export function removeCalendarLink(linkId: string): Promise<null> {
   return mutateStaffApiOk<null>(`/staff/calendar-links/${encodeURIComponent(linkId)}`, 'DELETE');

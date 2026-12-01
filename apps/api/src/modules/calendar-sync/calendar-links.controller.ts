@@ -56,6 +56,30 @@ export class CalendarLinksController {
     return { status: 'ok', data: await this.calendar.check(staff, linkId) };
   }
 
+  /** Stops reading a link and gives its nights back at once. The address is kept. */
+  @Post('calendar-links/:linkId/pause')
+  @RequireRole('admin')
+  @HttpCode(200)
+  @TenantScoped({ resource: 'calendarLink', from: 'param', key: 'linkId' })
+  public async pause(
+    @Param('linkId') linkId: string,
+    @CurrentStaff() staff: StaffAccount,
+  ): Promise<ApiOkBody<{ link: StayCalendarLink; check: CalendarCheckResult | null }>> {
+    return { status: 'ok', data: await this.calendar.setPaused(staff, linkId, true) };
+  }
+
+  /** Starts reading a paused link again, right away. */
+  @Post('calendar-links/:linkId/resume')
+  @RequireRole('admin')
+  @HttpCode(200)
+  @TenantScoped({ resource: 'calendarLink', from: 'param', key: 'linkId' })
+  public async resume(
+    @Param('linkId') linkId: string,
+    @CurrentStaff() staff: StaffAccount,
+  ): Promise<ApiOkBody<{ link: StayCalendarLink; check: CalendarCheckResult | null }>> {
+    return { status: 'ok', data: await this.calendar.setPaused(staff, linkId, false) };
+  }
+
   /** Removes a link and gives its nights back. */
   @Delete('calendar-links/:linkId')
   @RequireRole('admin')

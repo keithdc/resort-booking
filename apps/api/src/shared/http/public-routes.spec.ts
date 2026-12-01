@@ -32,9 +32,11 @@ const OTHER_PROTECTION: Record<string, string> = {
   'POST /staff/logout': 'open item of docs/13 R2-14: a token delete, no data read',
   'GET /staff/register/status': 'no database or Redis access: answers from configuration',
   'POST /staff/register': 'TeamLimiter (per IP) and closed registration in production',
-  'GET /staff/invites/:token/preview': 'TeamLimiter and a token shape check (DEPRECATED older link shape, docs/17)',
   'POST /staff/invites/preview': 'TeamLimiter and a token shape check (the token is in the body, never in the address)',
   'POST /staff/invites/accept': 'TeamLimiter',
+  'POST /staff/password-reset/request': 'PasswordResetLimiter: per network (429) and per address (never changes the answer: no email goes out)',
+  'POST /staff/password-reset/preview': 'PasswordResetLimiter (per network) and a token shape check (the token is in the body, never in the address)',
+  'POST /staff/password-reset/complete': 'PasswordResetLimiter (per network) and a token shape check',
 };
 
 const MODULES_DIR = join(__dirname, '../../modules');

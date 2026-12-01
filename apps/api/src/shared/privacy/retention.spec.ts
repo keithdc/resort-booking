@@ -19,6 +19,7 @@ describe('buildRetentionSteps', () => {
       'staff_invites',
       'staff_sessions',
       'two_factor_challenges',
+      'password_reset_tokens',
       'webhook_events',
       'audit_prune',
       'audit_orphans',
@@ -71,7 +72,7 @@ describe('runRetention', () => {
     const report = await runRetention(db, { apply: false, config });
 
     expect(report.mode).toBe('dry-run');
-    expect(report.totalRows).toBe(4 * 9);
+    expect(report.totalRows).toBe(4 * 10);
     expect(db.transactions.every((tx) => tx.options.readOnly === true && tx.options.maintenance !== true)).toBe(true);
     const sql = db.transactions.flatMap((tx) => tx.statements.map((statement: RecordedStatement) => statement.text)).join('\n');
     expect(sql).not.toMatch(/\b(UPDATE|DELETE)\b/);
@@ -103,7 +104,7 @@ describe('runRetention', () => {
     await runRetention(db, { apply: true, config });
 
     const batchTransactions = db.transactions.filter((tx) => tx.options.readOnly !== true);
-    expect(batchTransactions).toHaveLength(9);
+    expect(batchTransactions).toHaveLength(10);
     expect(batchTransactions.filter((tx) => tx.options.maintenance === true)).toHaveLength(5);
     expect(db.transactions.every((tx) => tx.committed)).toBe(true);
   });
