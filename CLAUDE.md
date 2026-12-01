@@ -18,3 +18,4 @@ Same instructions as `AGENTS.md`. Full rules:
 - `docs/15-data-retention-and-backups.md`
 - `docs/16-manual-test-guide.md`
 - `docs/17-pending-work.md`
+- `docs/18-dev-database-roles-explained.md`
