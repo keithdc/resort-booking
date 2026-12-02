@@ -28,12 +28,13 @@ vi.mock('@/features/property/services/property-api', () => ({
   fetchCancellationPolicyOrNull: api.fetchCancellationPolicyOrNull,
 }));
 vi.mock('@/features/property/services/offers-api', () => ({ fetchPropertyOffersOrEmpty: api.fetchPropertyOffersOrEmpty }));
-vi.mock('./checkout-form', () => ({
-  CheckoutForm: (props: { offers: PromotedOffer[]; initialPromoCode: string }): null => {
+vi.mock('./stay-booking-panel', () => ({
+  StayBookingPanel: (props: { offers: PromotedOffer[]; initialPromoCode: string }): null => {
     checkout.props = props;
     return null;
   },
 }));
+vi.mock('next/navigation', () => ({ useRouter: (): { push: () => void } => ({ push: (): void => undefined }) }));
 vi.mock('@/shared/components/photo-gallery', () => ({ PhotoGallery: (): null => null }));
 vi.mock('@/shared/components/property-map', () => ({ PropertyMap: (): null => null }));
 vi.mock('./stay-cancellation-policy', () => ({ StayCancellationPolicy: (): null => null }));

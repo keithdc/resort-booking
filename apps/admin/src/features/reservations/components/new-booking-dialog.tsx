@@ -6,14 +6,13 @@
 
 'use client';
 
-import type { PropertySummary, StaffReservation } from '@resort-booking/shared-types';
-import { EmailField, PhoneField } from '@resort-booking/ui/contact';
+import { bookingSourceLabel, PICKABLE_SOURCES } from '@/shared/utils/booking-source';
+import { formatCents } from '@/shared/utils/money';
 import {
   Alert,
   Box,
   Button,
   Checkbox,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -28,12 +27,13 @@ import {
   Select,
   Stack,
   TextField,
-  Typography,
+  Typography
 } from '@mui/material';
+import type { PropertySummary, StaffReservation } from '@resort-booking/shared-types';
+import { EmailField, PhoneField } from '@resort-booking/ui/contact';
 import { useNewBooking } from '../hooks/use-new-booking';
-import { extraPriceText, NEW_BOOKING_MAX_EXTRA_QUANTITY, NEW_BOOKING_MAX_NIGHTS, NEW_BOOKING_MAX_NOTE, NEW_BOOKING_PAYMENT_OPTIONS } from '../utils/new-booking';
-import { bookingSourceLabel, PICKABLE_SOURCES } from '@/shared/utils/booking-source';
-import { formatCents } from '@/shared/utils/money';
+import { extraPriceText, NEW_BOOKING_MAX_NIGHTS, NEW_BOOKING_MAX_NOTE, NEW_BOOKING_PAYMENT_OPTIONS } from '../utils/new-booking';
+import { ExtraQuantityField } from './extra-quantity-field';
 import { NewBookingPromoField } from './new-booking-promo-field';
 import { NewBookingQuoteSummary } from './new-booking-quote-summary';
 
@@ -202,14 +202,10 @@ export function NewBookingDialog({ open, properties, defaultPropertyId, defaultD
                         }
                       />
                       {quantity > 0 ? (
-                        <TextField
-                          label="How many"
-                          type="number"
-                          size="small"
-                          value={quantity}
-                          onChange={(event): void => state.setExtraQuantity(extra.id, Math.max(1, Number.parseInt(event.target.value, 10) || 1))}
-                          slotProps={{ htmlInput: { min: 1, max: NEW_BOOKING_MAX_EXTRA_QUANTITY, 'aria-label': `How many ${extra.name}` }, inputLabel: { shrink: true } }}
-                          sx={{ width: 96, flexShrink: 0 }}
+                        <ExtraQuantityField
+                          name={extra.name}
+                          quantity={quantity}
+                          onChange={(next): void => state.setExtraQuantity(extra.id, next)}
                         />
                       ) : null}
                     </Stack>

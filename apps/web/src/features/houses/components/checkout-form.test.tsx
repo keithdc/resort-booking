@@ -981,3 +981,62 @@ describe('CheckoutForm offers', () => {
     await waitFor(() => expect(inventory.fetchQuote.mock.calls.at(-1)?.[4]).toBe('WELCOME10'));
   });
 });
+
+describe('CheckoutForm modes', () => {
+  beforeEach(() => {
+    inventory.fetchQuote.mockReset();
+    inventory.fetchQuote.mockResolvedValue(QUOTE);
+  });
+
+  afterEach(cleanup);
+
+  function renderMode(mode: 'select' | 'details'): void {
+    render(
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <CheckoutForm
+          mode={mode}
+          house={HOUSE}
+          initialStay={{ checkIn: '2027-07-10', checkOut: '2027-07-11', nights: '1', guestCount: '2', propertySlug: 'pine-coast' }}
+          requestOptions={[]}
+          extras={[]}
+          customRequestsEnabled={false}
+        />
+      </LocalizationProvider>,
+    );
+  }
+
+  it('select (phone stay page): dates, price and a Reserve link to the checkout page, and no contact form', async () => {
+    renderMode('select');
+    await screen.findByText('These dates are free.');
+
+    expect(screen.getByLabelText(/^Nights/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Guests/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Name/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+    const reserve = screen.getByRole('link', { name: 'Reserve' });
+    expect(reserve.getAttribute('href')).toBe(
+      '/properties/pine-coast/stays/dune/book?checkIn=2027-07-10&checkOut=2027-07-11&nights=1&guestCount=2',
+    );
+    expect(reserve.getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('select: Reserve is switched off while the dates are not free', async () => {
+    inventory.fetchQuote.mockResolvedValue({ ...QUOTE, available: false });
+    renderMode('select');
+    await screen.findByText('These dates are not available.');
+
+    expect(screen.getByRole('link', { name: 'Reserve' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('details (checkout page): the dates are fixed, and the form asks for details and payment', async () => {
+    renderMode('details');
+    await screen.findByText('These dates are free.');
+
+    expect(screen.queryByLabelText(/^Nights/)).toBeNull();
+    expect(screen.queryByLabelText(/Check-in/)).toBeNull();
+    expect(screen.getByLabelText(/^Name/)).toBeTruthy();
+    expect(termsBox()).toBeTruthy();
+    expect(holdButton().hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Reserve' })).toBeNull();
+  });
+});

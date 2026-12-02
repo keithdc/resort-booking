@@ -30,17 +30,37 @@ interface PropertyRefundsFormProps {
   initial: PropertyBookingConfig;
 }
 
+/** A tier as typed: text, so Backspace can empty a field. Converted to numbers on save. */
+interface TierDraft {
+  minDaysBeforeCheckIn: string;
+  refundPercent: string;
+}
+
 interface FormState {
   rebookable: boolean;
   rebookFeeType: RebookFeeType;
   rebookFeeValue: string;
-  tiers: CancellationTierWrite[];
+  tiers: TierDraft[];
+}
+
+function toDraft(tier: CancellationTierWrite): TierDraft {
+  return { minDaysBeforeCheckIn: String(tier.minDaysBeforeCheckIn), refundPercent: String(tier.refundPercent) };
+}
+
+/** An empty or unreadable field counts as 0. */
+function toNumber(text: string): number {
+  const parsed = Number.parseInt(text, 10);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function toWrite(tier: TierDraft): CancellationTierWrite {
+  return { minDaysBeforeCheckIn: toNumber(tier.minDaysBeforeCheckIn), refundPercent: toNumber(tier.refundPercent) };
 }
 
 /** True when the ladder is the one starting row of a new property: a single catch-all, 0 days before check-in, 0% back. */
-function isDefaultLadder(tiers: readonly CancellationTierWrite[]): boolean {
+function isDefaultLadder(tiers: readonly TierDraft[]): boolean {
   const [only] = tiers;
-  return tiers.length === 1 && only !== undefined && only.minDaysBeforeCheckIn === 0 && only.refundPercent === 0;
+  return tiers.length === 1 && only !== undefined && toNumber(only.minDaysBeforeCheckIn) === 0 && toNumber(only.refundPercent) === 0;
 }
 
 /**
@@ -51,12 +71,7 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
     rebookable: initial.rebookable,
     rebookFeeType: initial.rebookFeeType,
     rebookFeeValue: String(initial.rebookFeeValue),
-    tiers: initial.tiers.map(
-      (tier): CancellationTierWrite => ({
-        minDaysBeforeCheckIn: tier.minDaysBeforeCheckIn,
-        refundPercent: tier.refundPercent,
-      }),
-    ),
+    tiers: initial.tiers.map(toDraft),
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,18 +87,13 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         rebookable: form.rebookable,
         rebookFeeType: form.rebookFeeType,
         rebookFeeValue: Number.parseFloat(form.rebookFeeValue),
-        tiers: form.tiers,
+        tiers: form.tiers.map(toWrite),
       });
       setForm({
         rebookable: result.config.rebookable,
         rebookFeeType: result.config.rebookFeeType,
         rebookFeeValue: String(result.config.rebookFeeValue),
-        tiers: result.config.tiers.map(
-          (tier): CancellationTierWrite => ({
-            minDaysBeforeCheckIn: tier.minDaysBeforeCheckIn,
-            refundPercent: tier.refundPercent,
-          }),
-        ),
+        tiers: result.config.tiers.map(toDraft),
       });
       if (result.invertedWarning) {
         setWarning('A farther-out tier refunds less than a closer one. Check that is intentional.');
@@ -150,16 +160,16 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         />
       ) : null}
       {form.tiers.map((tier, index): React.JSX.Element => (
-        <Stack key={`${tier.minDaysBeforeCheckIn}-${index}`} direction="row" spacing={2}>
+        <Stack key={index} direction="row" spacing={2}>
           <TextField
             label="Days before check-in"
             type="number"
             value={tier.minDaysBeforeCheckIn}
             onChange={(event): void => {
-              const next = Number.parseInt(event.target.value, 10);
+              const next = event.target.value;
               setForm((current): FormState => ({
                 ...current,
-                tiers: current.tiers.map((row, rowIndex): CancellationTierWrite =>
+                tiers: current.tiers.map((row, rowIndex): TierDraft =>
                   rowIndex === index ? { ...row, minDaysBeforeCheckIn: next } : row,
                 ),
               }));
@@ -170,10 +180,10 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
             type="number"
             value={tier.refundPercent}
             onChange={(event): void => {
-              const next = Number.parseInt(event.target.value, 10);
+              const next = event.target.value;
               setForm((current): FormState => ({
                 ...current,
-                tiers: current.tiers.map((row, rowIndex): CancellationTierWrite =>
+                tiers: current.tiers.map((row, rowIndex): TierDraft =>
                   rowIndex === index ? { ...row, refundPercent: next } : row,
                 ),
               }));
@@ -196,7 +206,7 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         onClick={(): void => {
           setForm((current): FormState => ({
             ...current,
-            tiers: [...current.tiers, { minDaysBeforeCheckIn: 0, refundPercent: 0 }],
+            tiers: [...current.tiers, { minDaysBeforeCheckIn: '0', refundPercent: '0' }],
           }));
         }}
       >

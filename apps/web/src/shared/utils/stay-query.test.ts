@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { houseHref, searchHref, stayQueryFromRecord, withDefaultStay } from './stay-query';
+import { checkoutHref, houseHref, searchHref, stayQueryFromRecord, withDefaultStay } from './stay-query';
 
 describe('stay-query', (): void => {
   it('builds a search URL', (): void => {
@@ -102,5 +102,15 @@ describe('stay-query', (): void => {
     });
     expect(stay.nights).toBe('30');
     expect(stay.checkOut).toBe('2026-10-16');
+  });
+});
+
+describe('checkoutHref', () => {
+  it('points at the stay checkout page with the dates, and adds a promo code only when there is one', () => {
+    const query = { checkIn: '2026-12-03', checkOut: '2026-12-04', nights: '1', guestCount: '2', propertySlug: 'alpine-lake' };
+    expect(checkoutHref('alpine-lake', 'spruce-studio', query)).toBe(
+      '/properties/alpine-lake/stays/spruce-studio/book?checkIn=2026-12-03&checkOut=2026-12-04&nights=1&guestCount=2',
+    );
+    expect(checkoutHref('alpine-lake', 'spruce-studio', query, 'WELCOME10')).toContain('&promo=WELCOME10');
   });
 });

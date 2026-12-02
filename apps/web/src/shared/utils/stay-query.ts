@@ -94,3 +94,19 @@ function resolveNights(nightsRaw: string, checkIn: string, checkOut: string): nu
   }
   return 1;
 }
+
+/**
+ * The checkout page for a stay (`.../stays/:staySlug/book`), carrying the chosen dates and any promo code from the link.
+ */
+export function checkoutHref(propertySlug: string, houseSlug: string, query: StayQuery, promoCode = ''): string {
+  const params = new URLSearchParams({
+    checkIn: query.checkIn,
+    checkOut: query.checkOut,
+    nights: query.nights,
+    guestCount: query.guestCount,
+  });
+  if (promoCode !== '') {
+    params.set('promo', promoCode);
+  }
+  return `/properties/${propertySlug}/stays/${houseSlug}/book?${params.toString()}`;
+}
