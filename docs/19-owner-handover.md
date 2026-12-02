@@ -2,6 +2,8 @@
 
 Plain words, for the owner. Everything here is either **not built yet** (waiting for the payment method) or **a decision only the owner can make**. Technical detail lives in the doc named in brackets. When an item is done or decided, delete it here and move the answer to the doc that describes the feature. The full engineering list is `docs/17-pending-work.md`.
 
+**Plan:** the owner can try the app as a password-protected demo with the mock payment (no real money, fake data) while the payment method is decided. Production is planned for **June 2027**; real payments, guest emails and the rest of section A are set up before then. How to publish the demo: `docs/20-staging-deploy.md`.
+
 ## A. Not built yet (blocks real bookings)
 
 These are **paused on purpose** until the owner knows which payment method the client will use. Until they are built the app can be shown as a demo, but it must not take real money or real guests.

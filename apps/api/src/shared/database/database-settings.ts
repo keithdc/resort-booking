@@ -23,6 +23,12 @@ export interface DatabaseSettings {
   poolMax: number;
   connectionTimeoutMs: number;
   idleTimeoutMs: number;
+  /** Longest a single query may run before Postgres cancels it. Applied to every API connection (the safety net). */
+  statementTimeoutMs: number;
+  /** Longest a query waits for a row or table lock held by someone else. */
+  lockTimeoutMs: number;
+  /** Longest a transaction may sit open and idle before Postgres drops the connection. */
+  idleInTransactionTimeoutMs: number;
 }
 
 /** What shows up in `pg_stat_activity.application_name`, so a DBA can tell the API's connections apart. */
@@ -42,6 +48,11 @@ export function readDatabaseSettings(env: Env): DatabaseSettings {
     poolMax: readIntEnv(env, 'DATABASE_POOL_MAX', 10, 1, 100),
     connectionTimeoutMs: readIntEnv(env, 'DATABASE_CONNECTION_TIMEOUT_MS', 5_000, 500, 60_000),
     idleTimeoutMs: readIntEnv(env, 'DATABASE_IDLE_TIMEOUT_MS', 30_000, 1_000, 600_000),
+    // Same numbers as the role settings in roles.ts (15 s, 3 s, 20 s): the role setting is the first line of defence,
+    // these make sure a database set up without it, or a superuser development login, still has limits.
+    statementTimeoutMs: readIntEnv(env, 'DATABASE_STATEMENT_TIMEOUT_MS', 15_000, 1_000, 600_000),
+    lockTimeoutMs: readIntEnv(env, 'DATABASE_LOCK_TIMEOUT_MS', 3_000, 500, 60_000),
+    idleInTransactionTimeoutMs: readIntEnv(env, 'DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS', 20_000, 1_000, 600_000),
   };
 }
 
@@ -72,6 +83,19 @@ export function buildPoolConfig(url: string, settings: DatabaseSettings, maxOver
     config.ssl = { rejectUnauthorized: false };
   }
   return config;
+}
+
+/**
+ * The pool options for the API's own connections: everything in `buildPoolConfig` plus the session timeouts, sent to
+ * Postgres when each connection opens. The migration pool does not use this: migrations may run long.
+ */
+export function buildRuntimePoolConfig(url: string, settings: DatabaseSettings): PoolConfig {
+  return {
+    ...buildPoolConfig(url, settings),
+    statement_timeout: settings.statementTimeoutMs,
+    lock_timeout: settings.lockTimeoutMs,
+    idle_in_transaction_session_timeout: settings.idleInTransactionTimeoutMs,
+  };
 }
 
 /**

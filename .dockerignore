@@ -1,0 +1,16 @@
+# Keep secrets, local state and build output out of every image.
+.git
+.github
+.cursor
+.DS_Store
+**/node_modules
+**/.next
+**/.next-measure
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+docs
+*.log

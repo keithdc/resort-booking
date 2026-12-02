@@ -135,6 +135,12 @@ After a migration that adds a `report_*` view: run `db:setup-roles` again so the
 - Pool: `DATABASE_POOL_MAX` (10), `DATABASE_CONNECTION_TIMEOUT_MS` (5000), `DATABASE_IDLE_TIMEOUT_MS` (30000),
   `DATABASE_SSL` (`true` verifies the certificate, `no-verify` encrypts only; `sslmode=require` in the URL also works).
   Connections are named `resort-api` in `pg_stat_activity`.
+- Query limits (safety net): every API connection also asks Postgres for `statement_timeout` 15 s
+  (`DATABASE_STATEMENT_TIMEOUT_MS`), `lock_timeout` 3 s (`DATABASE_LOCK_TIMEOUT_MS`) and
+  `idle_in_transaction_session_timeout` 20 s (`DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS`), the same numbers as the role
+  settings above. So a database whose roles were never set up, or a development login as superuser, still cannot run a query
+  forever. The migration connection has none of them (migrations can be long). A value that is missing or out of range keeps
+  the default; a limit cannot be switched off from the environment.
 
 ## Production checklist
 
