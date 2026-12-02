@@ -25,6 +25,8 @@ interface CancellationPolicySectionProps {
   currencyCode: string;
   /** Check-in as YYYY-MM-DD when the guest has chosen dates; turns "7 days before" into a date. */
   checkIn?: string | undefined;
+  /** Shown inside a sheet that already has its own title and no page anchor: drops the heading and the id. */
+  embedded?: boolean;
 }
 
 /**
@@ -37,11 +39,15 @@ export function CancellationPolicySection({
   policy,
   currencyCode,
   checkIn,
+  embedded = false,
 }: CancellationPolicySectionProps): React.JSX.Element {
   const [expanded, setExpanded] = useState(false);
 
   // The checkout tick-box links here. The withdrawal wording is in the fold, so open it.
   useEffect((): (() => void) => {
+    if (embedded) {
+      return (): void => undefined;
+    }
     const openOnHash = (): void => {
       if (window.location.hash === `#${ANCHOR}`) {
         setExpanded(true);
@@ -50,14 +56,18 @@ export function CancellationPolicySection({
     openOnHash();
     window.addEventListener('hashchange', openOnHash);
     return (): void => window.removeEventListener('hashchange', openOnHash);
-  }, []);
+  }, [embedded]);
+
+  const anchorId = embedded ? undefined : ANCHOR;
 
   if (policy === null) {
     return (
-      <Box component="section" id={ANCHOR} aria-label="Cancellation and changes" sx={{ mb: 3, scrollMarginTop: 96 }}>
-        <Typography variant="h6" component="h2" gutterBottom>
-          Cancellation and changes
-        </Typography>
+      <Box component="section" id={anchorId} aria-label="Cancellation and changes" sx={{ mb: embedded ? 0 : 3, scrollMarginTop: 96 }}>
+        {embedded ? null : (
+          <Typography variant="h6" component="h2" gutterBottom>
+            Cancellation and changes
+          </Typography>
+        )}
         <Typography color="text.secondary">
           The cancellation terms could not be loaded right now. Please contact the property before booking.
         </Typography>
@@ -69,10 +79,12 @@ export function CancellationPolicySection({
   const hasDates = segments.some((segment): boolean => segment.window !== null);
 
   return (
-    <Box component="section" id={ANCHOR} aria-label="Cancellation and changes" sx={{ mb: 3, scrollMarginTop: 96 }}>
-      <Typography variant="h6" component="h2" gutterBottom>
-        Cancellation and changes
-      </Typography>
+    <Box component="section" id={anchorId} aria-label="Cancellation and changes" sx={{ mb: embedded ? 0 : 3, scrollMarginTop: 96 }}>
+      {embedded ? null : (
+        <Typography variant="h6" component="h2" gutterBottom>
+          Cancellation and changes
+        </Typography>
+      )}
       {headline === null ? (
         <Typography color="text.secondary" sx={{ mb: 1 }}>
           The refund terms for this property have not been published yet. Please contact the property before booking.
@@ -89,8 +101,13 @@ export function CancellationPolicySection({
               mb: 1,
               p: 0,
               display: 'grid',
-              gap: 1.5,
+              // Phone: one outlined list with thin dividers, like the folded terms below. From sm: separate cards.
+              gap: { xs: 0, sm: 1.5 },
               gridTemplateColumns: { xs: '1fr', sm: `repeat(${Math.min(segments.length, 4)}, minmax(0, 1fr))` },
+              border: { xs: 1, sm: 0 },
+              borderColor: 'divider',
+              borderRadius: 1,
+              overflow: 'hidden',
             }}
           >
             {segments.map((segment): React.JSX.Element => (
@@ -143,15 +160,22 @@ function SegmentItem({ segment }: SegmentItemProps): React.JSX.Element {
       component="li"
       data-tone={segment.tone}
       sx={{
-        p: 2,
+        px: { xs: 1.5, sm: 2 },
+        py: { xs: 1.25, sm: 2 },
         minHeight: { sm: 148 },
         display: 'flex',
-        flexDirection: 'column',
-        gap: 1,
-        borderRadius: 1,
-        border: 1,
+        flexDirection: { xs: 'row', sm: 'column' },
+        alignItems: { xs: 'center', sm: 'stretch' },
+        justifyContent: { xs: 'space-between', sm: 'flex-start' },
+        gap: { xs: 2, sm: 1 },
+        borderRadius: { xs: 0, sm: 1 },
+        border: { xs: 0, sm: 1 },
         borderColor: `${segment.tone}.main`,
-        borderLeftWidth: 4,
+        borderBottom: 1,
+        borderBottomColor: { xs: 'divider', sm: `${segment.tone}.main` },
+        '&:last-of-type': { borderBottom: { xs: 0, sm: 1 } },
+        borderLeft: 4,
+        borderLeftColor: `${segment.tone}.main`,
         bgcolor: 'background.paper',
       }}
     >
@@ -166,7 +190,11 @@ function SegmentItem({ segment }: SegmentItemProps): React.JSX.Element {
         ) : null}
       </Box>
       {/* The refund sits at the bottom of every card, so the four line up across the row. */}
-      <Typography sx={{ fontWeight: 700, color: `${segment.tone}.dark`, mt: 'auto', pt: 1 }}>{segment.refund}</Typography>
+      <Typography
+        sx={{ fontWeight: 700, color: `${segment.tone}.dark`, mt: { xs: 0, sm: 'auto' }, pt: { xs: 0, sm: 1 }, textAlign: { xs: 'right', sm: 'left' }, flexShrink: 0 }}
+      >
+        {segment.refund}
+      </Typography>
     </Box>
   );
 }

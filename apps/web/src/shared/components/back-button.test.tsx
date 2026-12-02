@@ -69,3 +69,14 @@ describe('BackButton', () => {
     expect(back).not.toHaveBeenCalled();
   });
 });
+
+describe('BackButton floating on a phone', () => {
+  afterEach(cleanup);
+
+  it('keeps the full label for screen readers and the same link', () => {
+    render(<BackButton fallbackHref="/properties/alpine-lake" label="Back to Alpine Lake" floatingOnPhone />);
+
+    const link = screen.getByRole('link', { name: 'Back to Alpine Lake' });
+    expect(link.getAttribute('href')).toBe('/properties/alpine-lake');
+  });
+});

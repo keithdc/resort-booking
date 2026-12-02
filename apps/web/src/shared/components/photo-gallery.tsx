@@ -32,6 +32,8 @@ function ChevronRightIcon(): React.JSX.Element {
 interface PhotoGalleryProps {
   photos: Photo[];
   altFallback: string;
+  /** On a phone the strip runs edge to edge: no frame, no rounded corners (the page lets it out of its side padding). */
+  fullBleedOnPhone?: boolean;
 }
 
 const ARROW_SX = {
@@ -60,7 +62,7 @@ const TILE_SIZES = '(max-width: 899px) 100vw, 20vw';
  * (scroll-snap, fixed 4:3 ratio so nothing shifts as photos load) and a full-screen viewer you can
  * swipe or close with a 44px button. Empty lists show a message, never a blank slot.
  */
-export function PhotoGallery({ photos, altFallback }: PhotoGalleryProps): React.JSX.Element {
+export function PhotoGallery({ photos, altFallback, fullBleedOnPhone = false }: PhotoGalleryProps): React.JSX.Element {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [slide, setSlide] = useState(0);
   const compact = useCompactScreen();
@@ -115,8 +117,8 @@ export function PhotoGallery({ photos, altFallback }: PhotoGalleryProps): React.
               md: photos.length === 1 ? '1fr' : '2fr 1fr 1fr',
             },
             gridTemplateRows: { md: mosaicCount > 2 ? '1fr 1fr' : '1fr' },
-            borderRadius: 1,
-            border: 1,
+            borderRadius: fullBleedOnPhone ? { xs: 0, md: 1 } : 1,
+            border: fullBleedOnPhone ? { xs: 0, md: 1 } : 1,
             borderColor: 'divider',
           }}
         >
@@ -172,7 +174,7 @@ export function PhotoGallery({ photos, altFallback }: PhotoGalleryProps): React.
             sx={{
               display: { xs: 'inline-flex', md: 'none' },
               position: 'absolute',
-              left: 12,
+              right: 12,
               bottom: 12,
               bgcolor: 'rgba(0,0,0,0.6)',
               color: 'common.white',
@@ -185,7 +187,8 @@ export function PhotoGallery({ photos, altFallback }: PhotoGalleryProps): React.
           onClick={(): void => {
             setOpenIndex(0);
           }}
-          sx={{ position: 'absolute', right: { xs: 12, md: 16 }, bottom: { xs: 12, md: 16 } }}
+          // A phone opens the viewer by tapping a photo; the counter sits where this button would.
+          sx={{ display: { xs: 'none', md: 'inline-flex' }, position: 'absolute', right: 16, bottom: 16 }}
         >
           {extraCount > 0 ? `Show all ${String(photos.length)} photos` : 'View photos'}
         </Button>

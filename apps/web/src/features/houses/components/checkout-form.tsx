@@ -35,6 +35,7 @@ import {
 import { BorderBeam, ShimmerButton } from '@resort-booking/ui';
 import { EmailField, isValidEmail, isValidPhone, PhoneField } from '@resort-booking/ui/contact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import NextLink from 'next/link';
 import { StayDateField } from '@/shared/components/stay-date-field';
 import { useBelowDesktop } from '@/shared/hooks/use-compact-screen';
 import { useHouseAvailability } from '@/shared/hooks/use-availability';
@@ -45,7 +46,7 @@ import { formatCents } from '@/shared/utils/money';
 import { nightsHint } from '@/shared/utils/offers';
 import { revealElement, scrollToElement } from '@/shared/utils/responsive';
 import { addDaysIsoDate, clampStayNights, todayIsoDate } from '@/shared/utils/today-iso';
-import { withDefaultStay, type StayQuery } from '@/shared/utils/stay-query';
+import { checkoutHref, withDefaultStay, type StayQuery } from '@/shared/utils/stay-query';
 import { usePublishStayQuote } from '../context/stay-quote-context';
 import { checkPromoForGuest, createHold, fetchQuote } from '../services/inventory-api';
 import { isWarningReached, remainingSecondsUntil, secondsBetween } from '../utils/hold-countdown';
@@ -57,7 +58,7 @@ import { MockPaymentPanel } from './mock-payment-panel';
 import { PromoCodeField } from './promo-code-field';
 import { QuoteBreakdown } from './quote-breakdown';
 
-interface CheckoutFormProps {
+export interface CheckoutFormProps {
   house: HouseDetail;
   initialStay: StayQuery;
   requestOptions: HouseRequestOption[];
@@ -67,6 +68,11 @@ interface CheckoutFormProps {
   offers?: readonly PromotedOffer[];
   /** A code from the link, put in the promo field but not applied until the guest presses Apply. */
   initialPromoCode?: string;
+  /**
+   * `full`: dates, details and payment in one panel (desktop). `select`: only the dates, the price and a Reserve button
+   * that goes to the checkout page (phones). `details`: the checkout page itself, with the dates fixed by the link.
+   */
+  mode?: 'full' | 'select' | 'details';
 }
 
 interface CheckoutFields {
@@ -91,6 +97,7 @@ export function CheckoutForm({
   customRequestsEnabled,
   offers = [],
   initialPromoCode = '',
+  mode = 'full',
 }: CheckoutFormProps): React.JSX.Element {
   const todayIso = todayIsoDate();
   const defaults = withDefaultStay(initialStay);
@@ -163,6 +170,9 @@ export function CheckoutForm({
   // --- Phone behaviour: bring the next thing on screen ---
   const belowDesktop = useBelowDesktop();
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const selecting = mode === 'select';
+  const showDates = mode !== 'details';
+  const showContact = !selecting;
   const errorRef = useRef<HTMLDivElement | null>(null);
   const confirmed = confirmation !== null;
   // The payment step and the confirmation replace a long form; without this the guest is left
@@ -382,6 +392,18 @@ export function CheckoutForm({
     );
   }
 
+  const datesReady = quote !== null && quote.available && !overMaxNights;
+  const quoteBlock = quote === null ? (
+          <Typography color="text.secondary">Choose dates to see the price.</Typography>
+        ) : (
+          <>
+            <QuoteBreakdown quote={quote} />
+            <Typography color="text.secondary">
+              {quote.available ? 'These dates are free.' : 'These dates are not available.'}
+            </Typography>
+          </>
+        );
+
   const payLabel =
     fields.paymentMethod === 'bank_transfer'
       ? 'Reserve and pay by bank transfer'
@@ -394,12 +416,34 @@ export function CheckoutForm({
     <BorderBeam>
     <Box sx={{ p: 2 }}>
       <Stack spacing={2} component="form" onSubmit={(event): void => event.preventDefault()}>
-        <Typography variant="h5" component="h2">
-          Book this stay
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          Check-in starts today. Choose how many nights — checkout is calculated for you.
-        </Typography>
+        {showDates ? (
+          <Typography variant="h5" component="h2">
+            {selecting ? 'Your stay' : 'Book this stay'}
+          </Typography>
+        ) : null}
+        {mode === 'full' ? (
+          <Typography variant="body2" color="text.secondary">
+            Check-in starts today. Choose how many nights — checkout is calculated for you.
+          </Typography>
+        ) : null}
+        {showsProblem ? (
+          <Stack ref={errorRef} spacing={2} sx={{ scrollMarginTop: 96 }}>
+            {quoteError !== null ? <Alert severity="error">{quoteError}</Alert> : null}
+            {holdError !== null ? <Alert severity="error">{holdError}</Alert> : null}
+            {promoUsed !== null ? (
+              <Alert severity="warning" role="alert">
+                {promoUsed}.
+              </Alert>
+            ) : null}
+            {datesTaken ? (
+              <Alert severity="warning" role="alert">
+                Sorry, those dates were just taken. Pick other dates.
+              </Alert>
+            ) : null}
+          </Stack>
+        ) : null}
+        {showDates ? (
+        <Stack spacing={2}>
         <Stack spacing={1.5}>
         <StayDateField
           label="Check-in"
@@ -420,7 +464,14 @@ export function CheckoutForm({
           onChange={(event): void => {
             setFields((current): CheckoutFields => ({
               ...current,
-              nights: String(clampStayNights(Number.parseInt(event.target.value, 10))),
+              // Keep what was typed so Backspace can empty the field; `nights` above is clamped for the maths.
+              nights: event.target.value,
+            }));
+          }}
+          onBlur={(): void => {
+            setFields((current): CheckoutFields => ({
+              ...current,
+              nights: String(clampStayNights(Number.parseInt(current.nights, 10))),
             }));
           }}
           sx={{ '& .MuiInputBase-root': { height: 56 } }}
@@ -465,6 +516,32 @@ export function CheckoutForm({
         <Typography variant="caption" color="text.secondary">
           Leave on {checkOut} · Sleeps {house.capacity}
         </Typography>
+        </Stack>
+        ) : null}
+        {selecting ? (
+          <>
+            {quoteBlock}
+        <Button
+          component={NextLink}
+          href={checkoutHref(house.propertySlug, house.slug, { checkIn: fields.checkIn, checkOut, nights: String(nights), guestCount: fields.guestCount, propertySlug: house.propertySlug }, initialPromoCode)}
+          variant="contained"
+          size="large"
+          fullWidth
+          aria-disabled={!datesReady}
+          tabIndex={datesReady ? undefined : -1}
+          onClick={(event): void => {
+            if (!datesReady) {
+              event.preventDefault();
+            }
+          }}
+          sx={{ minHeight: 52, ...(datesReady ? {} : { pointerEvents: 'none', opacity: 0.5 }) }}
+        >
+          Reserve
+        </Button>
+          </>
+        ) : null}
+        {showContact ? (
+        <Stack spacing={2}>
         <TextField
           label="Name"
           autoComplete="name"
@@ -569,22 +646,6 @@ export function CheckoutForm({
             />
           </RadioGroup>
         </FormControl>
-        {showsProblem ? (
-          <Stack ref={errorRef} spacing={2} sx={{ scrollMarginTop: 96 }}>
-            {quoteError !== null ? <Alert severity="error">{quoteError}</Alert> : null}
-            {holdError !== null ? <Alert severity="error">{holdError}</Alert> : null}
-            {promoUsed !== null ? (
-              <Alert severity="warning" role="alert">
-                {promoUsed}.
-              </Alert>
-            ) : null}
-            {datesTaken ? (
-              <Alert severity="warning" role="alert">
-                Sorry, those dates were just taken. Pick other dates.
-              </Alert>
-            ) : null}
-          </Stack>
-        ) : null}
         <PromoCodeField
           value={promoInput}
           onChange={setPromoInput}
@@ -598,16 +659,7 @@ export function CheckoutForm({
             setAppliedPromo('');
           }}
         />
-        {quote === null ? (
-          <Typography color="text.secondary">Choose dates to see the price.</Typography>
-        ) : (
-          <>
-            <QuoteBreakdown quote={quote} />
-            <Typography color="text.secondary">
-              {quote.available ? 'These dates are free.' : 'These dates are not available.'}
-            </Typography>
-          </>
-        )}
+        {quoteBlock}
         <FormControlLabel
           sx={{ alignItems: 'flex-start', mr: 0 }}
           control={
@@ -625,6 +677,10 @@ export function CheckoutForm({
             </Typography>
           }
         />
+        </Stack>
+        ) : null}
+        {showContact ? (
+        <>
         {/* Phones: the Pay button stays pinned to the bottom of the screen while the form scrolls past. */}
         <Box
           sx={{
@@ -676,6 +732,9 @@ export function CheckoutForm({
               : 'We hold your dates while you pay. Nothing is charged until you pay.'}
           </Typography>
         )}
+        </>
+        ) : null}
+
       </Stack>
     </Box>
     </BorderBeam>

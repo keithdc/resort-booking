@@ -84,3 +84,16 @@ describe('PhotoGallery', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
+
+describe('PhotoGallery on a phone', () => {
+  afterEach(cleanup);
+
+  it('shows a photo counter, and still opens the viewer from a tap on a photo', async () => {
+    render(<PhotoGallery photos={PHOTOS} altFallback="Chalet" fullBleedOnPhone />);
+
+    expect(screen.getByText('1 / 3')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Open photo 2 of 3' }));
+
+    expect(screen.getByRole('button', { name: 'Close photo viewer' })).toBeTruthy();
+  });
+});

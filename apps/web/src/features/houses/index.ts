@@ -5,3 +5,4 @@
  */
 
 export { HouseDetailPage } from './components/house-detail-page';
+export { CheckoutPage } from './components/checkout-page';

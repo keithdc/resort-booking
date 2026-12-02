@@ -16,6 +16,8 @@ interface BackButtonProps {
   fallbackHref: string;
   /** What the button says, for example "Back to properties". */
   label?: string;
+  /** On a phone, float it over the photo below as a small icon button (the page puts the photo first). */
+  floatingOnPhone?: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ function canGoBackOnSite(): boolean {
  * A back button. It is a real link to `fallbackHref` (works without script and for search engines); with script it
  * returns to the previous page when that page is ours (the Next router follows the browser's history).
  */
-export function BackButton({ fallbackHref, label = 'Back' }: BackButtonProps): React.JSX.Element {
+export function BackButton({ fallbackHref, label = 'Back', floatingOnPhone = false }: BackButtonProps): React.JSX.Element {
   const onClick = (event: MouseEvent<HTMLAnchorElement>): void => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
@@ -53,16 +55,44 @@ export function BackButton({ fallbackHref, label = 'Back' }: BackButtonProps): R
   };
 
   return (
-    <Box sx={{ mb: 1 }}>
+    <Box
+      sx={
+        floatingOnPhone
+          ? {
+              mb: { xs: 0, md: 1 },
+              position: { xs: 'absolute', md: 'static' },
+              top: { xs: 'calc(12px + env(safe-area-inset-top))', md: 'auto' },
+              left: { xs: 12, md: 'auto' },
+              zIndex: 2,
+            }
+          : { mb: 1 }
+      }
+    >
       <Button
         component={NextLink}
         href={fallbackHref}
         onClick={onClick}
         startIcon={<ArrowBackIcon />}
         color="inherit"
-        sx={{ minHeight: 44, ml: -1, color: 'text.secondary' }}
+        aria-label={label}
+        sx={{
+          minHeight: 44,
+          ml: -1,
+          color: 'text.secondary',
+          ...(floatingOnPhone
+            ? {
+                ml: { xs: 0, md: -1 },
+                minWidth: { xs: 44, md: 64 },
+                px: { xs: 0, md: 1 },
+                bgcolor: { xs: 'background.paper', md: 'transparent' },
+                boxShadow: { xs: 2, md: 'none' },
+                '&:hover': { bgcolor: { xs: 'background.paper', md: 'action.hover' } },
+                '& .MuiButton-startIcon': { mr: { xs: 0, md: 1 }, ml: { xs: 0, md: -0.5 } },
+              }
+            : {}),
+        }}
       >
-        {label}
+        {floatingOnPhone ? <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>{label}</Box> : label}
       </Button>
     </Box>
   );

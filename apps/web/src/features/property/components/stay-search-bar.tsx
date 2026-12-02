@@ -107,11 +107,19 @@ export function StaySearchBar({
               fullWidth
               value={query.nights}
               onChange={(event): void => {
-                const nights = clampStayNights(Number.parseInt(event.target.value, 10));
+                // Keep what was typed (so Backspace can empty the field); the check-out uses the clamped count.
+                const typed = event.target.value;
+                const nights = clampStayNights(Number.parseInt(typed, 10));
                 setQuery((current): StayQuery => ({
                   ...current,
-                  nights: String(nights),
+                  nights: typed,
                   checkOut: addDaysIsoDate(current.checkIn, nights),
+                }));
+              }}
+              onBlur={(): void => {
+                setQuery((current): StayQuery => ({
+                  ...current,
+                  nights: String(clampStayNights(Number.parseInt(current.nights, 10))),
                 }));
               }}
               sx={FIELD_SX}

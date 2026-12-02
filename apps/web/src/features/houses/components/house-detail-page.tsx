@@ -20,15 +20,17 @@ import { propertyPath, stayPath } from '@/shared/seo/site-url';
 import { orNotFound } from '@/shared/services/or-not-found';
 import { BackButton } from '@/shared/components/back-button';
 import { OfferChips } from '@/shared/components/offer-chips';
+import { ExpandableText } from '@/shared/components/expandable-text';
 import { PhotoGallery } from '@/shared/components/photo-gallery';
 import { PropertyMap } from '@/shared/components/property-map';
 import { formatAddress } from '@/shared/utils/format-address';
 import { offersForHouse } from '@/shared/utils/offers';
 import type { StayQuery } from '@/shared/utils/stay-query';
 import { StayQuoteProvider } from '../context/stay-quote-context';
-import { CheckoutForm } from './checkout-form';
+import { AmenityList } from './amenity-list';
 import { ListingHighlights } from './listing-highlights';
 import { StayCancellationPolicy } from './stay-cancellation-policy';
+import { StayBookingPanel } from './stay-booking-panel';
 import { BOOKING_PANEL_ID, StickyReserveBar } from './sticky-reserve-bar';
 
 // Contact links are 44px tall on a phone and wrap long emails instead of overflowing.
@@ -73,12 +75,16 @@ export async function HouseDetailPage({
         { name: house.name, path: stayPath(house.propertySlug, house.slug) },
       ])}
     />
-    <Container sx={{ py: { xs: 3, md: 6 } }} maxWidth="lg">
-      <BackButton fallbackHref={propertyPath(house.propertySlug)} label={`Back to ${house.propertyName}`} />
-      <MuiLink component={NextLink} href={`/properties/${house.propertySlug}`} sx={LINK_ROW_SX}>
+    {/* Phone: the photos come first and run edge to edge, with Back floating over them (like a listing app). */}
+    <Container
+      sx={{ pt: { xs: 0, md: 6 }, pb: { xs: 3, md: 6 }, position: 'relative', display: 'flex', flexDirection: 'column' }}
+      maxWidth="lg"
+    >
+      <BackButton fallbackHref={propertyPath(house.propertySlug)} label={`Back to ${house.propertyName}`} floatingOnPhone />
+      <MuiLink component={NextLink} href={`/properties/${house.propertySlug}`} sx={{ ...LINK_ROW_SX, alignSelf: 'flex-start', mt: { xs: 2, md: 0 } }}>
         {house.propertyName}
       </MuiLink>
-      <Typography variant="h3" component="h1" sx={{ mt: 1 }}>
+      <Typography variant="h3" component="h1" sx={{ mt: 1, fontSize: { xs: '1.75rem', md: undefined } }}>
         {house.name}
       </Typography>
       <ListingHighlights
@@ -87,8 +93,8 @@ export async function HouseDetailPage({
         standardRateCents={house.nightlyRateCents}
         currencyCode={house.currencyCode}
       />
-      <Box sx={{ mb: 4 }}>
-        <PhotoGallery photos={house.photos} altFallback={house.name} />
+      <Box sx={{ order: { xs: -1, md: 0 }, mx: { xs: -2, sm: -3, md: 0 }, mb: { xs: 0, md: 4 } }}>
+        <PhotoGallery photos={house.photos} altFallback={house.name} fullBleedOnPhone />
       </Box>
       <Box
         sx={{
@@ -123,9 +129,7 @@ export async function HouseDetailPage({
               <Typography variant="h6" component="h2" gutterBottom>
                 About this stay
               </Typography>
-              <Typography color="text.secondary" sx={{ mb: 3, maxWidth: 720 }}>
-                {house.description}
-              </Typography>
+              <ExpandableText text={house.description} />
             </>
           ) : null}
           {property.description.trim() !== '' && property.description !== house.description ? (
@@ -133,30 +137,10 @@ export async function HouseDetailPage({
               <Typography variant="h6" component="h2" gutterBottom>
                 About the destination
               </Typography>
-              <Typography color="text.secondary" sx={{ mb: 3, maxWidth: 720 }}>
-                {property.description}
-              </Typography>
+              <ExpandableText text={property.description} />
             </>
           ) : null}
-          {house.amenities.length > 0 ? (
-            <Box sx={{ mb: 3 }}>
-              <Typography variant="h6" component="h2" gutterBottom>
-                Included
-              </Typography>
-              <Stack spacing={1}>
-                {house.amenities.map((amenity): React.JSX.Element => (
-                  <Box key={amenity.id}>
-                    <Typography>{amenity.name}</Typography>
-                    {amenity.details !== '' ? (
-                      <Typography variant="body2" color="text.secondary">
-                        {amenity.details}
-                      </Typography>
-                    ) : null}
-                  </Box>
-                ))}
-              </Stack>
-            </Box>
-          ) : null}
+          {house.amenities.length > 0 ? <AmenityList amenities={house.amenities} /> : null}
           <StayCancellationPolicy policy={policy} currencyCode={house.currencyCode} />
           <Typography variant="h6" component="h2" gutterBottom>
             Location and contact
@@ -176,7 +160,7 @@ export async function HouseDetailPage({
           <PropertyMap latitude={lat} longitude={lng} label={house.name} />
         </Box>
         <Box id={BOOKING_PANEL_ID} sx={{ position: { md: 'sticky' }, top: 96, scrollMarginTop: { xs: 80, md: 0 } }}>
-          <CheckoutForm
+          <StayBookingPanel
             house={house}
             initialStay={stay}
             requestOptions={requestOptions}
@@ -188,7 +172,13 @@ export async function HouseDetailPage({
         </Box>
       </Box>
     </Container>
-    <StickyReserveBar standardRateCents={house.nightlyRateCents} currencyCode={house.currencyCode} />
+    <StickyReserveBar
+      propertySlug={house.propertySlug}
+      houseSlug={house.slug}
+      standardRateCents={house.nightlyRateCents}
+      currencyCode={house.currencyCode}
+      promoCode={promoCode}
+    />
     </StayQuoteProvider>
   );
 }

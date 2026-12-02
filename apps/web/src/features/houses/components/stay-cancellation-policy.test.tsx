@@ -5,7 +5,8 @@
  */
 
 import type { CancellationPolicy, Quote } from '@resort-booking/shared-types';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { StayQuoteProvider, usePublishStayQuote } from '../context/stay-quote-context';
 import { StayCancellationPolicy } from './stay-cancellation-policy';
@@ -55,13 +56,13 @@ describe('StayCancellationPolicy', () => {
       </StayQuoteProvider>,
     );
 
-    expect(screen.getByText('Full refund until 7 days before check-in')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Cancellation and changes' })).getByText('Full refund until 7 days before check-in')).toBeTruthy();
   });
 
   it('shows the generic ladder without any provider', () => {
     render(<StayCancellationPolicy policy={POLICY} currencyCode="EUR" />);
 
-    expect(screen.getByText('Full refund until 7 days before check-in')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Cancellation and changes' })).getByText('Full refund until 7 days before check-in')).toBeTruthy();
   });
 
   it('shows real deadlines once the checkout publishes a quote', () => {
@@ -72,6 +73,21 @@ describe('StayCancellationPolicy', () => {
       </StayQuoteProvider>,
     );
 
-    expect(screen.getByText('Full refund until 3 Dec 2026')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Cancellation and changes' })).getByText('Full refund until 3 Dec 2026')).toBeTruthy();
+  });
+
+  it('on a phone gives a summary line and opens the full terms in a sheet', async () => {
+    render(
+      <StayQuoteProvider>
+        <StayCancellationPolicy policy={POLICY} currencyCode="EUR" />
+      </StayQuoteProvider>,
+    );
+    const summary = screen.getByRole('region', { name: 'Cancellation summary' });
+    expect(within(summary).getByText('Full refund until 7 days before check-in')).toBeTruthy();
+
+    await userEvent.click(within(summary).getByRole('button', { name: 'See cancellation details' }));
+
+    const sheet = screen.getByRole('presentation');
+    expect(within(sheet).getByText('Full cancellation terms')).toBeTruthy();
   });
 });
