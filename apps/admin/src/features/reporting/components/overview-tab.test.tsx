@@ -16,8 +16,9 @@ describe('OverviewTab', () => {
     render(<OverviewTab report={staffReport()} onOpenDetail={vi.fn()} />);
 
     expect(screen.getByRole('heading', { name: 'Revenue and occupancy' })).toBeTruthy();
-    expect(screen.getByText(/Bars show money from confirmed bookings/)).toBeTruthy();
-    expect(screen.getByRole('img', { name: /Revenue as bars and occupancy as a line/ })).toBeTruthy();
+    expect(screen.getByText(/Two charts for the same days/)).toBeTruthy();
+    expect(screen.getByRole('group', { name: /^Revenue for each day/ })).toBeTruthy();
+    expect(screen.getByRole('group', { name: /^Occupancy for each day/ })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'What stands out' })).toBeTruthy();
     expect(screen.getByText(/Revenue is/)).toBeTruthy();
   });
@@ -46,7 +47,7 @@ describe('OverviewTab', () => {
   it('repeats the numbers in a table for screen readers', () => {
     render(<OverviewTab report={staffReport()} onOpenDetail={vi.fn()} />);
 
-    expect(screen.getByRole('table', { name: /Revenue and occupancy for each bar/ })).toBeTruthy();
+    expect(screen.getByRole('table', { name: /Revenue and occupancy for each day/ })).toBeTruthy();
   });
 
   it('explains an empty period instead of drawing an empty chart', () => {
