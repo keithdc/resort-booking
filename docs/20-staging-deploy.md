@@ -81,13 +81,17 @@ No server of your own to maintain: four free accounts, each doing one job. Free 
 | --- | --- | --- |
 | Guest site and admin | Vercel (Hobby) | Two projects from this one repository. |
 | API | Render (free web service, from `apps/api/Dockerfile`) | Sleeps after about 15 minutes idle; the first click then takes about a minute. Background jobs (calendar sync, hold expiry) pause while it sleeps. |
-| Postgres | Neon (free, Frankfurt) | Pauses when idle and wakes by itself. |
-| Redis | Upstash (free, EU region) | TCP address starting with `rediss://` (TLS is switched on by the address; the API needs no change). |
+| Postgres | Neon (free) | Pauses when idle and wakes by itself. |
+| Redis | Upstash (free) | TCP address starting with `rediss://` (TLS is switched on by the address; the API needs no change). |
+
+### Region
+
+The data in a demo is fake, so any region is allowed; the EU rule (`docs/05`, `docs/19` B2) applies to a real deployment with real guests. For a demo, pick the region closest to the people watching (for example Singapore) and use the **same region for every piece**, or each request crosses an ocean: Neon, Render and Upstash in Singapore, and the Vercel project's Function Region set to Singapore (`sin1`, Project Settings > Functions). Before real bookings, move everything to the EU region the owner and lawyer choose.
 
 ### Order
 
-1. **Neon:** create a project in an EU region. Copy the **direct** connection string (the host WITHOUT `-pooler`). The pooled one rejects the query limits the API sends on every connection (section 4), so the API would not start.
-2. **Upstash:** create a Redis database in an EU region, copy the `rediss://default:<password>@<host>:6379` address (not the REST address).
+1. **Neon:** create a project in your demo region. Copy the **direct** connection string (the host WITHOUT `-pooler`). The pooled one rejects the query limits the API sends on every connection (section 4), so the API would not start.
+2. **Upstash:** create a Redis database in the same region, copy the `rediss://default:<password>@<host>:6379` address (not the REST address).
 3. **Render:** New > Web Service > this repository, branch of your choice. Runtime **Docker**, Dockerfile path `apps/api/Dockerfile`, build context the repository root (`.`). Health check path `/health`. Choose a hard-to-guess service name: its address is the API address. Settings (Environment tab):
 
 ```
