@@ -170,7 +170,7 @@ export const SECTION_CAPTIONS: Record<SectionKey, SectionCaption> = {
   revenueChart: {
     title: 'Revenue and occupancy',
     caption:
-      'Bars show money from confirmed bookings and the line shows how full your stays were. Select a bar to see the bookings behind it.',
+      'Two charts for the same days: the money from confirmed bookings, and how full your stays were. Hover a day to see both, or select it to see the bookings behind it.',
   },
   insights: {
     title: 'What stands out',

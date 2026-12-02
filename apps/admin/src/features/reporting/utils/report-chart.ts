@@ -3,7 +3,7 @@
  * @feature reporting
  * @dependencies shared-types
  *
- * Buckets the API's daily series for the ONE combined chart: a bar per day (or per month for a long
+ * Buckets the API's daily series for the two report charts: a column per day (or per month for a long
  * period) with revenue, and the share of stays booked as a line. Display arithmetic only.
  */
 

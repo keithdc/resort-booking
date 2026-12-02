@@ -1,7 +1,7 @@
 /**
  * @file apps/admin/src/features/reporting/components/overview-tab.tsx
  * @feature reporting
- * @dependencies combined-chart, report-insights
+ * @dependencies revenue-occupancy-charts, report-insights
  */
 
 import { Alert, Box } from '@mui/material';
@@ -9,10 +9,10 @@ import type { StaffReport } from '@resort-booking/shared-types';
 import { buildChartSeries, type ChartBucket } from '../utils/report-chart';
 import { buildInsights } from '../utils/report-insights';
 import { stayOccupiesDay } from '../utils/stay-window';
-import { CombinedChart } from './combined-chart';
 import { useMoneyHidden } from './money-visibility';
 import { EmptyNote, ReportSection } from './report-section';
 import type { ReportDetail } from './report-detail-dialog';
+import { RevenueOccupancyCharts } from './revenue-occupancy-charts';
 
 interface OverviewTabProps {
   report: StaffReport;
@@ -20,7 +20,7 @@ interface OverviewTabProps {
 }
 
 /**
- * The big picture: one chart of revenue and occupancy, and a few plain sentences about the period.
+ * The big picture: a chart of revenue and a chart of occupancy for the same days, and a few plain sentences about the period.
  */
 export function OverviewTab({ report, onOpenDetail }: OverviewTabProps): React.JSX.Element {
   const moneyHidden = useMoneyHidden();
@@ -51,7 +51,7 @@ export function OverviewTab({ report, onOpenDetail }: OverviewTabProps): React.J
         {buckets.length === 0 || !hasData ? (
           <EmptyNote state="noChartData" />
         ) : (
-          <CombinedChart buckets={buckets} currencyCode={report.currencyCode} onSelect={open} />
+          <RevenueOccupancyCharts buckets={buckets} currencyCode={report.currencyCode} onSelect={open} />
         )}
       </ReportSection>
       <ReportSection section="insights">

@@ -83,9 +83,11 @@ describe('buildCsp (production)', () => {
     expect(directive(csp, 'worker-src')).toEqual(["'self'", 'blob:']);
   });
 
-  it('allows styles inline (MUI/emotion) plus the font stylesheet host, fonts from the font file host', () => {
-    expect(directive(csp, 'style-src')).toEqual(["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']);
-    expect(directive(csp, 'font-src')).toEqual(["'self'", 'data:', 'https://fonts.gstatic.com']);
+  it('allows styles inline (MUI/emotion) and fonts from this site only: no Google Fonts host', () => {
+    expect(directive(csp, 'style-src')).toEqual(["'self'", "'unsafe-inline'"]);
+    expect(directive(csp, 'font-src')).toEqual(["'self'", 'data:']);
+    expect(csp).not.toContain('googleapis');
+    expect(csp).not.toContain('gstatic');
   });
 
   it('documents the one deliberate relaxation: images from any https host', () => {
