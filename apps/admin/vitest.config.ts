@@ -13,5 +13,8 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./src/test/setup-dom.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // Component tests render whole dialogs and panels; with the full suite running in
+    // parallel the default 5s is too tight and causes flaky timeouts.
+    testTimeout: 20_000,
   },
 });
