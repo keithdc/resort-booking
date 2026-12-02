@@ -18,6 +18,7 @@ import { breadcrumbJsonLd, stayJsonLd } from '@/shared/seo/json-ld';
 import { JsonLd } from '@/shared/seo/json-ld-script';
 import { propertyPath, stayPath } from '@/shared/seo/site-url';
 import { orNotFound } from '@/shared/services/or-not-found';
+import { BackButton } from '@/shared/components/back-button';
 import { OfferChips } from '@/shared/components/offer-chips';
 import { PhotoGallery } from '@/shared/components/photo-gallery';
 import { PropertyMap } from '@/shared/components/property-map';
@@ -73,6 +74,7 @@ export async function HouseDetailPage({
       ])}
     />
     <Container sx={{ py: { xs: 3, md: 6 } }} maxWidth="lg">
+      <BackButton fallbackHref={propertyPath(house.propertySlug)} label={`Back to ${house.propertyName}`} />
       <MuiLink component={NextLink} href={`/properties/${house.propertySlug}`} sx={LINK_ROW_SX}>
         {house.propertyName}
       </MuiLink>

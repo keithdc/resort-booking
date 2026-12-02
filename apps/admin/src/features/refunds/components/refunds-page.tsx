@@ -7,7 +7,6 @@
 'use client';
 
 import type { PropertySummary, StaffRefund } from '@resort-booking/shared-types';
-import ClearIcon from '@mui/icons-material/Clear';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined';
 import SearchOffOutlinedIcon from '@mui/icons-material/SearchOffOutlined';
@@ -15,8 +14,6 @@ import {
   Alert,
   Box,
   Chip,
-  IconButton,
-  InputAdornment,
   MenuItem,
   Paper,
   Select,
@@ -29,7 +26,6 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Typography,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
@@ -38,6 +34,7 @@ import { EmptyState } from '@/shared/components/empty-state';
 import { useCompactLayout } from '@/shared/hooks/use-compact-layout';
 import { useCanManageRefunds } from '@/shared/hooks/use-staff-role';
 import { PageHeader } from '@/shared/components/page-header';
+import { SearchField } from '@/shared/components/search-field';
 import { StatusChip } from '@/shared/components/status-chip';
 import { reasonLabel, refundKindLabel } from '@/shared/utils/booking-labels';
 import { formatCents } from '@/shared/utils/money';
@@ -109,25 +106,7 @@ export function RefundsPage(): React.JSX.Element {
             </MenuItem>
           ))}
         </Select>
-        <TextField
-          size="small"
-          label="Search"
-          placeholder="Reference, guest, stay"
-          value={state.query}
-          onChange={(event): void => state.setQuery(event.target.value)}
-          slotProps={{
-            input: {
-              endAdornment:
-                state.query === '' ? undefined : (
-                  <InputAdornment position="end">
-                    <IconButton size="small" aria-label="Clear search" onClick={(): void => state.setQuery('')}>
-                      <ClearIcon fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-            },
-          }}
-        />
+        <SearchField label="Search" placeholder="Reference, guest, stay" value={state.query} onChange={state.setQuery} />
       </Stack>
       </Paper>
       {state.error !== null ? (

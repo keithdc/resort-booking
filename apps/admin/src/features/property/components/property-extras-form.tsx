@@ -32,6 +32,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
+import { RowOpenButton } from '@/shared/components/row-open-button';
 import { ApiRequestError } from '@/shared/services/api-client';
 import { centsFromEuroInput, eurosInputFromCents, formatCents } from '@/shared/utils/money';
 import {
@@ -144,37 +145,38 @@ export function PropertyExtrasForm({ propertyId, initial }: PropertyExtrasFormPr
             </TableRow>
           </TableHead>
           <TableBody>
-            {extras.map((extra): React.JSX.Element => (
-              <TableRow key={extra.id} hover>
-                <TableCell>{extra.name}</TableCell>
-                <TableCell>{extra.kind === 'instant' ? 'Priced' : 'Ask us first'}</TableCell>
-                <TableCell>
-                  {extra.kind === 'instant' ? formatCents(extra.priceCents, extra.currencyCode) : '—'}
-                </TableCell>
-                <TableCell>{extra.published ? 'Shown' : 'Hidden'}</TableCell>
-                <TableCell>
-                  <Button
-                    size="small"
-                    onClick={(): void => {
-                      setEditingId(extra.id);
-                      setDraft({
-                        name: extra.name,
-                        description: extra.description,
-                        kind: extra.kind,
-                        priceEuros: eurosInputFromCents(extra.priceCents),
-                        published: extra.published,
-                      });
-                      setOpen(true);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button size="small" color="error" onClick={(): void => setConfirmId(extra.id)}>
-                    Delete
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            {extras.map((extra): React.JSX.Element => {
+              const openEdit = (): void => {
+                setEditingId(extra.id);
+                setDraft({
+                  name: extra.name,
+                  description: extra.description,
+                  kind: extra.kind,
+                  priceEuros: eurosInputFromCents(extra.priceCents),
+                  published: extra.published,
+                });
+                setOpen(true);
+              };
+              return (
+                <TableRow key={extra.id} hover sx={{ cursor: 'pointer' }} onClick={openEdit}>
+                  <TableCell>
+                    <RowOpenButton label={extra.name} onOpen={openEdit}>
+                      {extra.name}
+                    </RowOpenButton>
+                  </TableCell>
+                  <TableCell>{extra.kind === 'instant' ? 'Priced' : 'Ask us first'}</TableCell>
+                  <TableCell>
+                    {extra.kind === 'instant' ? formatCents(extra.priceCents, extra.currencyCode) : '—'}
+                  </TableCell>
+                  <TableCell>{extra.published ? 'Shown' : 'Hidden'}</TableCell>
+                  <TableCell align="right" onClick={(event): void => event.stopPropagation()}>
+                    <Button size="small" color="error" onClick={(): void => setConfirmId(extra.id)}>
+                      Delete
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
 </TableContainer>

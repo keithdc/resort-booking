@@ -212,6 +212,35 @@ export class DiscountsRepository {
   }
 
   /**
+   * Uses of these "once per guest" discounts that were recorded BEFORE the switch was turned on, so they carry no email
+   * key. Each comes with the email its booking was made with (bookings that were anonymised have none and are skipped).
+   * The service hashes those emails to compare them with the guest's key. `exceptBookingId` is a booking being replaced.
+   */
+  public async unkeyedUses(
+    executor: PoolClient | undefined,
+    discountIds: readonly string[],
+    exceptBookingId: string | null,
+  ): Promise<UnkeyedUse[]> {
+    if (discountIds.length === 0) {
+      return [];
+    }
+    const sql = `
+      SELECT r.discount_id, b.booker_email
+      FROM discount_redemptions r
+      JOIN discounts d ON d.id = r.discount_id AND d.once_per_guest
+      JOIN inventory_blocks b ON b.id = r.inventory_block_id
+      WHERE r.discount_id = ANY($1::uuid[]) AND r.email_key IS NULL AND r.released_at IS NULL
+        AND b.booker_email IS NOT NULL AND b.booker_email <> ''
+        AND ($2::uuid IS NULL OR r.inventory_block_id <> $2::uuid)
+      `;
+    const params = [discountIds, exceptBookingId];
+    const result = await (executor === undefined
+      ? this.database.query<{ discount_id: string; booker_email: string }>(sql, params)
+      : executor.query<{ discount_id: string; booker_email: string }>(sql, params));
+    return result.rows.map((row): UnkeyedUse => ({ discountId: row.discount_id, bookerEmail: row.booker_email }));
+  }
+
+  /**
    * The email a booking was made with (null when it was anonymised or never had one).
    */
   public async bookerEmailOf(client: PoolClient, inventoryBlockId: string): Promise<string | null> {
@@ -219,6 +248,12 @@ export class DiscountsRepository {
     const email = result.rows[0]?.booker_email ?? null;
     return email === null || email.trim() === '' ? null : email;
   }
+}
+
+/** An earlier use of a once-per-guest discount that has no email key (it was recorded before the switch was on). */
+export interface UnkeyedUse {
+  discountId: string;
+  bookerEmail: string;
 }
 
 /** One discount use to record: which discount, how much it took off, and (only for a once-per-guest one) the email key. */

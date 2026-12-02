@@ -21,6 +21,7 @@ const OTHER_PROTECTION: Record<string, string> = {
   'POST /bookings/rebook/quote': 'BookingRateLimiter',
   'POST /bookings/rebook': 'BookingRateLimiter',
   'GET /quotes': 'HoldRateLimiter.checkBrowse and PromoRateLimiter',
+  'POST /quotes/promo-check': 'HoldRateLimiter.checkBrowse and PromoRateLimiter',
   'GET /search': 'HoldRateLimiter.checkBrowse',
   'GET /properties/:slug/houses/:houseSlug/availability': 'HoldRateLimiter.checkBrowse',
   'GET /properties/:slug/availability': 'HoldRateLimiter.checkBrowse',

@@ -19,6 +19,12 @@ import {
   type DiscountDraft,
 } from '../utils/discount-draft';
 
+/** What a switch in the list can change. */
+export interface DiscountSwitchPatch {
+  active?: boolean;
+  promoted?: boolean;
+}
+
 export interface PropertyDiscountsState {
   discounts: Discount[];
   loading: boolean;
@@ -40,6 +46,10 @@ export interface PropertyDiscountsState {
   confirmAllHouses: () => Promise<void>;
   cancelAllHouses: () => void;
   remove: (discountId: string) => Promise<void>;
+  /** The discount whose switch is being saved right now (its switches are disabled meanwhile). */
+  togglingId: string | null;
+  /** Switches one discount on or off, or on or off the website, straight from the list. Everything else is kept. */
+  toggle: (discount: Discount, patch: DiscountSwitchPatch) => Promise<void>;
   clearNotice: () => void;
   clearError: () => void;
 }
@@ -58,6 +68,7 @@ export function usePropertyDiscounts(propertyId: string): PropertyDiscountsState
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DiscountDraft>(EMPTY_DISCOUNT_DRAFT);
   const [allHousesWarning, setAllHousesWarning] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const reload = useCallback(async (): Promise<void> => {
     try {
@@ -154,6 +165,23 @@ export function usePropertyDiscounts(propertyId: string): PropertyDiscountsState
     [reload],
   );
 
+  const toggle = useCallback(
+    async (discount: Discount, patch: DiscountSwitchPatch): Promise<void> => {
+      setTogglingId(discount.id);
+      setError(null);
+      try {
+        await updateDiscount(discount.id, { ...draftToWrite(draftFromDiscount(discount)), ...patch });
+        setNotice(switchNotice(patch));
+        await reload();
+      } catch (failure: unknown) {
+        setError(messageOf(failure, 'Could not change the discount'));
+      } finally {
+        setTogglingId(null);
+      }
+    },
+    [reload],
+  );
+
   const clearNotice = useCallback((): void => {
     setNotice(null);
   }, []);
@@ -180,6 +208,8 @@ export function usePropertyDiscounts(propertyId: string): PropertyDiscountsState
     confirmAllHouses,
     cancelAllHouses,
     remove,
+    togglingId,
+    toggle,
     clearNotice,
     clearError,
   };
@@ -187,4 +217,11 @@ export function usePropertyDiscounts(propertyId: string): PropertyDiscountsState
 
 function messageOf(failure: unknown, fallback: string): string {
   return failure instanceof ApiRequestError ? failure.message : fallback;
+}
+
+function switchNotice(patch: DiscountSwitchPatch): string {
+  if (patch.active !== undefined) {
+    return patch.active ? 'Discount switched on' : 'Discount switched off';
+  }
+  return patch.promoted === true ? 'Discount is now shown on the website' : 'Discount is no longer shown on the website';
 }

@@ -5,6 +5,7 @@
  */
 
 import { Container, Typography } from '@mui/material';
+import { BackButton } from '@/shared/components/back-button';
 import { fetchProperties } from '../services/property-api';
 import { PropertyCardGrid } from './property-card-grid';
 
@@ -15,6 +16,7 @@ export async function PropertiesPage(): Promise<React.JSX.Element> {
   const properties = await fetchProperties();
   return (
     <Container sx={{ py: { xs: 5, md: 8 } }}>
+      <BackButton fallbackHref="/" label="Back to home" />
       <Typography variant="h3" component="h1" gutterBottom>
         Our properties
       </Typography>

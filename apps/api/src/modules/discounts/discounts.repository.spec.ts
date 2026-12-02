@@ -130,6 +130,19 @@ describe('DiscountsRepository', () => {
       expect(await repository.usedByKey(client, [], 'key', null)).toEqual(new Set());
     });
 
+    it('lists the uses made before the switch was on (no key) with their booking email, apart from the booking being replaced', async () => {
+      clientQuery.mockResolvedValueOnce({ rows: [{ discount_id: 'd1', booker_email: 'ada@example.com' }] });
+
+      expect(await repository.unkeyedUses(client, ['d1'], 'old')).toEqual([{ discountId: 'd1', bookerEmail: 'ada@example.com' }]);
+
+      const sql = String(clientQuery.mock.calls[0]?.[0]);
+      expect(sql).toContain('r.email_key IS NULL');
+      expect(sql).toContain('r.released_at IS NULL');
+      expect(sql).toContain('d.once_per_guest');
+      expect(clientQuery.mock.calls[0]?.[1]).toEqual([['d1'], 'old']);
+      expect(await repository.unkeyedUses(client, [], null)).toEqual([]);
+    });
+
     it('uses the pool, not a transaction client, for the check made before a booking is held', async () => {
       dbQuery.mockResolvedValueOnce({ rows: [] });
       await repository.usedByKey(undefined, ['d1'], 'key', null);

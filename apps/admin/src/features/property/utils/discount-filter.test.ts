@@ -51,13 +51,23 @@ const ALL = [OFF, ENDED, USED_UP, LATER, LIVE_AUTO, LIVE_CODE];
 const ids = (list: readonly Discount[]): string[] => list.map((entry) => entry.id);
 
 describe('sortDiscounts', () => {
-  it('puts live first, then those that start later, then the rest, keeping the given order inside each group', () => {
-    expect(ids(sortDiscounts(ALL, TODAY))).toEqual(['live-auto', 'live-code', 'later', 'off', 'ended', 'used']);
+  it('orders by discount name, A to Z, whatever the status', () => {
+    expect(ids(sortDiscounts(ALL))).toEqual(['live-auto', 'off', 'ended', 'later', 'used', 'live-code']);
+  });
+
+  it('ignores case and puts numbers in order, and keeps the given order for the same name', () => {
+    const list = [
+      discount('b10', { label: 'offer 10' }),
+      discount('a', { label: 'Alpha' }),
+      discount('b2', { label: 'Offer 2' }),
+      discount('a2', { label: 'alpha' }),
+    ];
+    expect(ids(sortDiscounts(list))).toEqual(['a', 'a2', 'b2', 'b10']);
   });
 
   it('does not change the list it is given', () => {
     const copy = [...ALL];
-    sortDiscounts(ALL, TODAY);
+    sortDiscounts(ALL);
     expect(ALL).toEqual(copy);
   });
 });
@@ -68,7 +78,7 @@ describe('filterDiscounts', () => {
   });
 
   it('searches the name, any case, and part of a word', () => {
-    expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, search: 'SALE' }, TODAY))).toEqual(['later', 'ended']);
+    expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, search: 'SALE' }, TODAY))).toEqual(['ended', 'later']);
     expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, search: '  long ' }, TODAY))).toEqual(['live-auto']);
   });
 
@@ -79,8 +89,8 @@ describe('filterDiscounts', () => {
   });
 
   it('filters by type', () => {
-    expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, type: 'coupon' }, TODAY))).toEqual(['live-code', 'off', 'used']);
-    expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, type: 'automatic' }, TODAY))).toEqual(['live-auto', 'later', 'ended']);
+    expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, type: 'coupon' }, TODAY))).toEqual(['off', 'used', 'live-code']);
+    expect(ids(filterDiscounts(ALL, { ...NO_DISCOUNT_FILTERS, type: 'automatic' }, TODAY))).toEqual(['live-auto', 'ended', 'later']);
   });
 
   it.each([
@@ -126,7 +136,7 @@ describe('promoted filter and the default view', () => {
 
   it('keeps only promoted discounts, or only those that are not', () => {
     expect(ids(filterDiscounts(LIST, { ...NO_DISCOUNT_FILTERS, promoted: 'promoted' }, TODAY))).toEqual(['promo']);
-    expect(ids(filterDiscounts(LIST, { ...NO_DISCOUNT_FILTERS, promoted: 'not_promoted' }, TODAY))).toEqual(['live-auto', 'live-code', 'later']);
+    expect(ids(filterDiscounts(LIST, { ...NO_DISCOUNT_FILTERS, promoted: 'not_promoted' }, TODAY))).toEqual(['live-auto', 'later', 'live-code']);
   });
 
   it('counts the promoted filter as an active filter', () => {

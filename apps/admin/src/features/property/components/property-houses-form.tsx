@@ -29,6 +29,7 @@ import {
 } from '@mui/material';
 import { useState } from 'react';
 import { PhotoRankEditor } from './photo-rank-editor';
+import { RowOpenButton } from '@/shared/components/row-open-button';
 import { ApiRequestError } from '@/shared/services/api-client';
 import { centsFromEuroInput, eurosInputFromCents, formatCents } from '@/shared/utils/money';
 import { createStaffHouse, fetchStaffHouse, updateStaffHouse } from '../services/staff-property-api';
@@ -160,9 +161,11 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
           </TableHead>
           <TableBody>
             {houses.map((house): React.JSX.Element => (
-              <TableRow key={house.id} hover>
+              <TableRow key={house.id} hover sx={{ cursor: 'pointer' }} onClick={(): void => void openEdit(house.id)}>
                 <TableCell>
-                  {house.name}
+                  <RowOpenButton label={house.name} onOpen={(): void => void openEdit(house.id)}>
+                    {house.name}
+                  </RowOpenButton>
                   <HouseSeasonalRatesList
                     houseName={house.name}
                     periods={seasons.byHouse.get(house.id) ?? []}
@@ -172,15 +175,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
                 <TableCell>{house.capacity}</TableCell>
                 <TableCell>{formatCents(house.nightlyRateCents, house.currencyCode)}</TableCell>
                 <TableCell>{house.published ? 'Yes' : 'No'}</TableCell>
-                <TableCell>
-                  <Button
-                    size="small"
-                    onClick={(): void => {
-                      void openEdit(house.id);
-                    }}
-                  >
-                    Edit
-                  </Button>
+                <TableCell align="right" onClick={(event): void => event.stopPropagation()}>
                   <Button
                     size="small"
                     onClick={(): void => {

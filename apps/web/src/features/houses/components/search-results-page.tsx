@@ -6,6 +6,8 @@
 
 import { Box, Container, Typography } from '@mui/material';
 import { StaySearchBar } from '@/features/property/components/stay-search-bar';
+import { BackButton } from '@/shared/components/back-button';
+import { propertyPath } from '@/shared/seo/site-url';
 import { fetchStaySearch } from '../services/inventory-api';
 import { summarizeStaySearch } from '@/shared/utils/date-display';
 import type { StayQuery } from '@/shared/utils/stay-query';
@@ -29,6 +31,10 @@ export async function SearchResultsPage({ stay }: SearchResultsPageProps): Promi
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 6 } }}>
+      <BackButton
+        fallbackHref={stay.propertySlug ? propertyPath(stay.propertySlug) : '/'}
+        label={stay.propertySlug ? 'Back to property' : 'Back to home'}
+      />
       <Typography variant="h3" component="h1" gutterBottom>
         Available stays
       </Typography>

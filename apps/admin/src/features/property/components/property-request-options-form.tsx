@@ -28,6 +28,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
+import { RowOpenButton } from '@/shared/components/row-open-button';
 import { ApiRequestError } from '@/shared/services/api-client';
 import {
   createRequestOption,
@@ -133,36 +134,35 @@ export function PropertyRequestOptionsForm({
             </TableRow>
           </TableHead>
           <TableBody>
-            {options.map((option): React.JSX.Element => (
-              <TableRow key={option.id} hover>
-                <TableCell>
-                  <Typography>{option.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {option.description}
-                  </Typography>
-                </TableCell>
-                <TableCell>{option.published ? 'Yes' : 'No'}</TableCell>
-                <TableCell>
-                  <Button
-                    size="small"
-                    onClick={(): void => {
-                      setEditingId(option.id);
-                      setDraft({
-                        name: option.name,
-                        description: option.description,
-                        published: option.published,
-                      });
-                      setOpen(true);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button size="small" color="error" onClick={(): void => setConfirmId(option.id)}>
-                    Delete
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            {options.map((option): React.JSX.Element => {
+              const openEdit = (): void => {
+                setEditingId(option.id);
+                setDraft({
+                  name: option.name,
+                  description: option.description,
+                  published: option.published,
+                });
+                setOpen(true);
+              };
+              return (
+                <TableRow key={option.id} hover sx={{ cursor: 'pointer' }} onClick={openEdit}>
+                  <TableCell>
+                    <RowOpenButton label={option.name} onOpen={openEdit}>
+                      <Typography>{option.name}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {option.description}
+                      </Typography>
+                    </RowOpenButton>
+                  </TableCell>
+                  <TableCell>{option.published ? 'Yes' : 'No'}</TableCell>
+                  <TableCell align="right" onClick={(event): void => event.stopPropagation()}>
+                    <Button size="small" color="error" onClick={(): void => setConfirmId(option.id)}>
+                      Delete
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
 </TableContainer>

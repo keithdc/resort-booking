@@ -18,11 +18,13 @@ import { ListingHighlights } from './listing-highlights';
 const inventory = vi.hoisted(() => ({
   fetchQuote: vi.fn<(houseId: string, checkIn: string, checkOut: string, guestCount: number, promoCode?: string) => Promise<Quote>>(),
   createHold: vi.fn<(body: Record<string, unknown>) => Promise<Hold>>(),
+  checkPromoForGuest: vi.fn<(body: Record<string, unknown>) => Promise<null>>(),
 }));
 
 const payments = vi.hoisted(() => ({
   startPayment: vi.fn<(holdId: string) => Promise<PaymentSummary>>(),
   completeMockPayment: vi.fn<(paymentId: string, outcome: MockPaymentOutcome) => Promise<MockPaymentResult>>(),
+  cancelHold: vi.fn<(holdId: string) => Promise<null>>(),
 }));
 
 vi.mock('../services/inventory-api', () => inventory);
@@ -166,6 +168,8 @@ describe('CheckoutForm cancellation terms', () => {
     inventory.fetchQuote.mockReset();
     inventory.fetchQuote.mockResolvedValue(QUOTE);
     inventory.createHold.mockReset();
+    inventory.checkPromoForGuest.mockReset();
+    inventory.checkPromoForGuest.mockResolvedValue(null);
     inventory.createHold.mockResolvedValue(HOLD);
     payments.startPayment.mockReset();
     payments.startPayment.mockResolvedValue(PAYMENT);
@@ -237,6 +241,8 @@ describe('CheckoutForm contact details', () => {
     inventory.fetchQuote.mockReset();
     inventory.fetchQuote.mockResolvedValue(QUOTE);
     inventory.createHold.mockReset();
+    inventory.checkPromoForGuest.mockReset();
+    inventory.checkPromoForGuest.mockResolvedValue(null);
     inventory.createHold.mockResolvedValue(HOLD);
     payments.startPayment.mockReset();
     payments.startPayment.mockResolvedValue(PAYMENT);
@@ -361,8 +367,7 @@ describe('CheckoutForm contact details', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Pay / }));
 
       const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toContain('This code has already been used with this email address');
-      expect(alert.textContent).toContain('The price now shows without the code: press Pay to continue.');
+      expect(alert.textContent).toBe('This code has already been used with this email address.');
       expect(screen.queryByText(/Something went wrong|Could not hold/)).toBeNull();
       expect((screen.getByLabelText(/Promo code/) as HTMLInputElement).value).toBe('');
       await waitFor(() => expect(inventory.fetchQuote.mock.calls.length).toBeGreaterThan(quoteCalls));
@@ -374,6 +379,63 @@ describe('CheckoutForm contact details', () => {
       await waitFor(() => expect(inventory.createHold).toHaveBeenCalledTimes(2));
       expect(inventory.createHold.mock.calls[1]?.[0]).not.toHaveProperty('promoCode');
       expect(await screen.findByRole('heading', { name: 'Complete your payment' })).toBeTruthy();
+    });
+
+    it('asks the API at Apply, once the email is filled in, and says plainly that this email already used the code', async () => {
+      inventory.checkPromoForGuest.mockRejectedValue(new ApiRequestError('This code has already been used with this email address', 409, 'PROMO_ALREADY_USED'));
+      renderForm();
+      await screen.findByText('These dates are free.');
+      fill('ada@example.com', '0612345678');
+      await userEvent.type(screen.getByLabelText(/Promo code/), 'WELCOME15');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('This code has already been used with this email address');
+      expect(inventory.checkPromoForGuest).toHaveBeenCalledWith(expect.objectContaining({ promoCode: 'WELCOME15', bookerEmail: 'ada@example.com' }));
+      // The code was never applied: the price is still asked without it, and nothing was held.
+      expect((screen.getByLabelText(/Promo code/) as HTMLInputElement).value).toBe('');
+      expect(inventory.fetchQuote.mock.calls.at(-1)?.[4]).toBe('');
+      expect(inventory.createHold).not.toHaveBeenCalled();
+    });
+
+    it('applies the code when the API says this email may use it', async () => {
+      inventory.checkPromoForGuest.mockResolvedValue(null);
+      inventory.fetchQuote.mockResolvedValue(PROMO_QUOTE);
+      renderForm();
+      await screen.findByText('These dates are free.');
+      fill('ada@example.com', '0612345678');
+      await userEvent.type(screen.getByLabelText(/Promo code/), 'WELCOME15');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(inventory.fetchQuote.mock.calls.at(-1)?.[4]).toBe('WELCOME15'));
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('applies the code without asking when there is no email yet (it is checked when the dates are held)', async () => {
+      inventory.fetchQuote.mockResolvedValue(PROMO_QUOTE);
+      renderForm();
+      await screen.findByText('These dates are free.');
+      await userEvent.type(screen.getByLabelText(/Promo code/), 'WELCOME15');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(inventory.fetchQuote.mock.calls.at(-1)?.[4]).toBe('WELCOME15'));
+      expect(inventory.checkPromoForGuest).not.toHaveBeenCalled();
+    });
+
+    it('still applies the code when the check itself cannot be reached (Pay checks again)', async () => {
+      inventory.checkPromoForGuest.mockRejectedValue(new Error('network down'));
+      inventory.fetchQuote.mockResolvedValue(PROMO_QUOTE);
+      renderForm();
+      await screen.findByText('These dates are free.');
+      fill('ada@example.com', '0612345678');
+      await userEvent.type(screen.getByLabelText(/Promo code/), 'WELCOME15');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+      await waitFor(() => expect(inventory.fetchQuote.mock.calls.at(-1)?.[4]).toBe('WELCOME15'));
     });
 
     it('keeps a wrong code from blocking the booking', async () => {
@@ -428,6 +490,28 @@ describe('CheckoutForm contact details', () => {
       expect(screen.queryByRole('button', { name: /^Pay / })).toBeNull();
     });
 
+    it('lets the guest cancel the payment step: the dates are freed and the form comes back still filled', async () => {
+      payments.cancelHold.mockResolvedValue(null);
+      await holdTheDates();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel and edit my details' }));
+
+      expect(payments.cancelHold).toHaveBeenCalledWith(HOLD.id);
+      await waitFor(() => expect(screen.queryByRole('timer')).toBeNull());
+      expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('Ada Lovelace');
+      expect(holdButton().hasAttribute('disabled')).toBe(false);
+    });
+
+    it('stays on the payment step and says why when the cancel is refused (for example already paid)', async () => {
+      payments.cancelHold.mockRejectedValue(new ApiRequestError('This booking is already paid and confirmed', 409, 'HOLD_ALREADY_CONFIRMED'));
+      await holdTheDates();
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel and edit my details' }));
+
+      expect(await screen.findByText('This booking is already paid and confirmed')).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Complete your payment' })).toBeTruthy();
+    });
+
     it('after a declined card, drops the hold and lets the guest try again with the form still filled', async () => {
       payments.completeMockPayment.mockResolvedValue({ payment: { ...PAYMENT, status: 'failed' }, confirmation: null, rebookedBooking: null });
       await holdTheDates();
@@ -463,6 +547,8 @@ describe('CheckoutForm single Pay button and hold timer', () => {
     inventory.fetchQuote.mockReset();
     inventory.fetchQuote.mockResolvedValue(QUOTE);
     inventory.createHold.mockReset();
+    inventory.checkPromoForGuest.mockReset();
+    inventory.checkPromoForGuest.mockResolvedValue(null);
     inventory.createHold.mockResolvedValue(HOLD);
     payments.startPayment.mockReset();
     payments.startPayment.mockResolvedValue(PAYMENT);

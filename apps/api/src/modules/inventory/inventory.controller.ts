@@ -20,6 +20,7 @@ import {
   PropertyAvailabilityQueryDto,
 } from './dto/availability-query.dto';
 import { CreateHoldDto } from './dto/create-hold.dto';
+import { PromoCheckDto } from './dto/promo-check.dto';
 import { QuoteQueryDto } from './dto/quote-query.dto';
 import { SearchQueryDto } from './dto/search-query.dto';
 import { PublicRateLimit } from '../../shared/http/public-rate-limit';
@@ -45,6 +46,18 @@ export class InventoryController {
     await this.holdLimiter.checkBrowse(clientIp(request));
     await this.promoLimiter.check(clientIp(request), query.promoCode);
     return { status: 'ok', data: await this.inventory.getQuote(query, true) };
+  }
+
+  /**
+   * Pressing Apply on a promo code: may this email use it? 409 PROMO_ALREADY_USED when a once-per-guest code was used.
+   */
+  @Post('quotes/promo-check')
+  public async checkPromo(@Body() body: PromoCheckDto, @Req() request: Request): Promise<ApiOkBody<null>> {
+    const ip = clientIp(request);
+    await this.holdLimiter.checkBrowse(ip);
+    await this.promoLimiter.check(ip, body.promoCode);
+    await this.inventory.assertPromoOpenToGuest(body);
+    return { status: 'ok', data: null };
   }
 
   /**

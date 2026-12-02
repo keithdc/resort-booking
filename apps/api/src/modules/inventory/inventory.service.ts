@@ -29,6 +29,7 @@ import { PropertyRepository } from '../property/property.repository';
 import { RatesService, type PeriodsByHouse } from '../rates/rates.service';
 import { ReservationsService } from '../reservations/reservations.service';
 import type { CreateHoldDto } from './dto/create-hold.dto';
+import type { PromoCheckDto } from './dto/promo-check.dto';
 import type { QuoteQueryDto } from './dto/quote-query.dto';
 import type { SearchQueryDto } from './dto/search-query.dto';
 import type { HoldRow, StayRow } from './inventory.repository';
@@ -238,6 +239,20 @@ export class InventoryService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
+  }
+
+  /**
+   * Asked when the guest presses Apply on a promo code: refuses with `PROMO_ALREADY_USED` (409) when the code is limited
+   * to one use per guest and this email already used it, so the guest hears it at once and not after pressing Pay. The
+   * same check runs again when the dates are held and when the booking is confirmed; this one only moves the answer
+   * earlier. A code that does not apply to the stay passes (the quote tells the guest that).
+   */
+  public async assertPromoOpenToGuest(dto: PromoCheckDto): Promise<void> {
+    const quote = await this.getQuote(
+      { houseId: dto.houseId, checkIn: dto.checkIn, checkOut: dto.checkOut, guestCount: dto.guestCount, promoCode: dto.promoCode },
+      true,
+    );
+    await this.discounts.assertGuestMayUse(quote.discounts, dto.bookerEmail);
   }
 
   /**

@@ -6,7 +6,7 @@
 
 import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { GuestBooking, PaymentStatus, QuoteDiscountLine, ReservationConfirmation } from '@resort-booking/shared-types';
+import type { GuestBooking, Hold, HoldStatus, PaymentStatus, QuoteDiscountLine, ReservationConfirmation } from '@resort-booking/shared-types';
 import { Client, type PoolClient } from 'pg';
 import { DatabaseService } from '../../shared/database/database.service';
 import { RedisService } from '../../shared/redis/redis.service';
@@ -98,6 +98,7 @@ function expired(): ConflictException {
 
 describe('PaymentsService', () => {
   const getPayableHold = jest.fn<Promise<PayableHold>, [string]>();
+  const getHold = jest.fn<Promise<Hold>, [string]>();
   const confirmPaidHold = jest.fn<Promise<ReservationConfirmation>, [PoolClient, string]>();
   const getConfirmation = jest.fn<Promise<ReservationConfirmation | null>, [string]>();
   const releaseHold = jest.fn<Promise<void>, [string]>();
@@ -124,7 +125,7 @@ describe('PaymentsService', () => {
         PaymentsService,
         { provide: PAYMENT_PROVIDER, useValue: provider },
         { provide: PaymentsRepository, useValue: { findOpenForHold, getById, insert, markSucceeded, markEnded, creditBooking, insertSucceededManual } },
-        { provide: InventoryService, useValue: { getPayableHold, confirmPaidHold, getConfirmation, releaseHold } },
+        { provide: InventoryService, useValue: { getPayableHold, getHold, confirmPaidHold, getConfirmation, releaseHold } },
         { provide: DiscountsService, useValue: { recordRedemptions } },
         {
           provide: DatabaseService,
@@ -144,6 +145,7 @@ describe('PaymentsService', () => {
     jest.resetAllMocks();
     jest.spyOn(Logger.prototype, 'warn').mockImplementation((): void => undefined);
     getPayableHold.mockResolvedValue(payable());
+    getHold.mockResolvedValue({ id: HOLD, status: 'active' } as Hold);
     findOpenForHold.mockResolvedValue(null);
     getById.mockResolvedValue(payment());
     insert.mockImplementation((input) => Promise.resolve({ ...payment(), provider_ref: input.providerRef, amount_cents: input.amountCents }));
@@ -165,6 +167,61 @@ describe('PaymentsService', () => {
 
   afterEach((): void => {
     jest.restoreAllMocks();
+  });
+
+  describe('cancelHold', () => {
+    function holdIs(status: HoldStatus): void {
+      getHold.mockResolvedValue({ id: HOLD, status } as Hold);
+    }
+
+    it('ends the open payment and gives the dates back at once', async () => {
+      findOpenForHold.mockResolvedValue(payment());
+
+      await service.cancelHold(HOLD);
+
+      expect(markEnded).toHaveBeenCalledWith(PAYMENT, 'cancelled', 'guest_cancelled');
+      expect(releaseHold).toHaveBeenCalledWith(HOLD);
+    });
+
+    it('releases a hold whose payment was never started', async () => {
+      await service.cancelHold(HOLD);
+
+      expect(markEnded).not.toHaveBeenCalled();
+      expect(releaseHold).toHaveBeenCalledWith(HOLD);
+    });
+
+    it('is harmless when the hold already ended (expired or released): nothing changes', async () => {
+      holdIs('expired');
+      await service.cancelHold(HOLD);
+      holdIs('released');
+      await service.cancelHold(HOLD);
+
+      expect(markEnded).not.toHaveBeenCalled();
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it('refuses a booking that is already paid and confirmed, and keeps its dates', async () => {
+      holdIs('confirmed');
+
+      await expect(service.cancelHold(HOLD)).rejects.toMatchObject({ response: { code: 'HOLD_ALREADY_CONFIRMED' } });
+
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it('keeps the dates when the payment settled while the guest pressed cancel', async () => {
+      findOpenForHold.mockResolvedValue(payment());
+      markEnded.mockResolvedValue(null);
+
+      await expect(service.cancelHold(HOLD)).rejects.toBeInstanceOf(ConflictException);
+
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it('answers not found for a hold that does not exist', async () => {
+      getHold.mockRejectedValue(new NotFoundException({ message: 'Hold not found', code: 'HOLD_NOT_FOUND' }));
+
+      await expect(service.cancelHold(HOLD)).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 
   describe('startPayment', () => {

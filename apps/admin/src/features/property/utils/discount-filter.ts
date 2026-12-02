@@ -73,17 +73,14 @@ export function hasActiveFilters(filters: DiscountFilters): boolean {
 }
 
 /**
- * Live first, then the ones that start later, then the rest (used up, ended, off). Inside each group the order the API
- * gave is kept. The list is not changed.
+ * By discount name, A to Z: any case, and numbers in order ("Offer 2" before "Offer 10"). Two with the same name keep the
+ * order the API gave. Always this order, whatever the status: nothing jumps around when a switch is pressed. The list
+ * is not changed.
  */
-export function sortDiscounts(discounts: readonly Discount[], today: string): Discount[] {
-  const rank = (discount: Discount): number => {
-    const kind = discountStatus(discount, today).kind;
-    return kind === 'live' ? 0 : kind === 'starts' ? 1 : 2;
-  };
+export function sortDiscounts(discounts: readonly Discount[]): Discount[] {
   return discounts
-    .map((discount, index) => ({ discount, index, rank: rank(discount) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((discount, index) => ({ discount, index }))
+    .sort((a, b) => a.discount.label.localeCompare(b.discount.label, undefined, { numeric: true, sensitivity: 'base' }) || a.index - b.index)
     .map((entry) => entry.discount);
 }
 
@@ -93,7 +90,7 @@ export function sortDiscounts(discounts: readonly Discount[], today: string): Di
  */
 export function filterDiscounts(discounts: readonly Discount[], filters: DiscountFilters, today: string): Discount[] {
   const needle = filters.search.trim().toLowerCase();
-  return sortDiscounts(discounts, today).filter((discount): boolean => {
+  return sortDiscounts(discounts).filter((discount): boolean => {
     const code = couponCodeOf(discount);
     if (filters.type === 'coupon' && code === null) {
       return false;
