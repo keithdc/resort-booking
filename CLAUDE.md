@@ -19,3 +19,5 @@ Same instructions as `AGENTS.md`. Full rules:
 - `docs/16-manual-test-guide.md`
 - `docs/17-pending-work.md`
 - `docs/18-dev-database-roles-explained.md`
+- `docs/19-owner-handover.md`
+- `docs/20-staging-deploy.md`

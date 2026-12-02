@@ -6,6 +6,7 @@
 import {
   APPLICATION_NAME,
   buildPoolConfig,
+  buildRuntimePoolConfig,
   isLocalDatabaseHost,
   readDatabaseSettings,
   resolveMigrationTarget,
@@ -20,6 +21,16 @@ describe('readDatabaseSettings', () => {
     const settings = readDatabaseSettings({ DATABASE_URL: APP });
 
     expect(settings).toMatchObject({ runtimeUrl: APP, migrationUrl: null, poolMax: 10, connectionTimeoutMs: 5000, idleTimeoutMs: 30000, tls: 'off' });
+    expect(settings).toMatchObject({ statementTimeoutMs: 15000, lockTimeoutMs: 3000, idleInTransactionTimeoutMs: 20000 });
+  });
+
+  it('reads the query limits, and a bad value keeps the default instead of switching a limit off', () => {
+    expect(readDatabaseSettings({ DATABASE_URL: APP, DATABASE_STATEMENT_TIMEOUT_MS: '30000' }).statementTimeoutMs).toBe(30000);
+    for (const bad of ['0', '-1', 'off', '499', '9999999', '']) {
+      expect(readDatabaseSettings({ DATABASE_URL: APP, DATABASE_STATEMENT_TIMEOUT_MS: bad }).statementTimeoutMs).toBe(15000);
+      expect(readDatabaseSettings({ DATABASE_URL: APP, DATABASE_LOCK_TIMEOUT_MS: bad }).lockTimeoutMs).toBe(3000);
+      expect(readDatabaseSettings({ DATABASE_URL: APP, DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS: bad }).idleInTransactionTimeoutMs).toBe(20000);
+    }
   });
 
   it('reads the pool settings and ignores bad values instead of switching a limit off', () => {
@@ -88,6 +99,27 @@ describe('buildPoolConfig', () => {
     expect(buildPoolConfig(APP, readDatabaseSettings({ DATABASE_URL: APP })).ssl).toBeUndefined();
     expect(buildPoolConfig(APP, readDatabaseSettings({ DATABASE_URL: APP, DATABASE_SSL: 'true' })).ssl).toEqual({ rejectUnauthorized: true });
     expect(buildPoolConfig(APP, readDatabaseSettings({ DATABASE_URL: APP, DATABASE_SSL: 'no-verify' })).ssl).toEqual({ rejectUnauthorized: false });
+  });
+});
+
+describe('buildRuntimePoolConfig', () => {
+  it('adds the query, lock and idle-transaction limits to every API connection', () => {
+    const config = buildRuntimePoolConfig(APP, readDatabaseSettings({ DATABASE_URL: APP }));
+
+    expect(config).toMatchObject({
+      statement_timeout: 15000,
+      lock_timeout: 3000,
+      idle_in_transaction_session_timeout: 20000,
+      connectionString: APP,
+      application_name: APPLICATION_NAME,
+    });
+  });
+
+  it('is the only pool with limits: the migration pool stays without them', () => {
+    const settings = readDatabaseSettings({ DATABASE_URL: APP });
+
+    expect(buildPoolConfig(OWNER, settings, 1)).not.toHaveProperty('statement_timeout');
+    expect(buildPoolConfig(OWNER, settings, 1)).not.toHaveProperty('lock_timeout');
   });
 });
 

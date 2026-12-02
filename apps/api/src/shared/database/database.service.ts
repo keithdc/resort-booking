@@ -7,7 +7,7 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
-import { buildPoolConfig, readDatabaseSettings } from './database-settings';
+import { buildRuntimePoolConfig, readDatabaseSettings } from './database-settings';
 import { activeUnit, outsideUnit, queryInUnit, runInUnit, unitClient, type UnitStore } from './unit-of-work';
 
 @Injectable()
@@ -24,9 +24,12 @@ export class DatabaseService implements OnModuleDestroy {
       DATABASE_POOL_MAX: config.get<string>('DATABASE_POOL_MAX'),
       DATABASE_CONNECTION_TIMEOUT_MS: config.get<string>('DATABASE_CONNECTION_TIMEOUT_MS'),
       DATABASE_IDLE_TIMEOUT_MS: config.get<string>('DATABASE_IDLE_TIMEOUT_MS'),
+      DATABASE_STATEMENT_TIMEOUT_MS: config.get<string>('DATABASE_STATEMENT_TIMEOUT_MS'),
+      DATABASE_LOCK_TIMEOUT_MS: config.get<string>('DATABASE_LOCK_TIMEOUT_MS'),
+      DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS: config.get<string>('DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_MS'),
       NODE_ENV: config.get<string>('NODE_ENV'),
     });
-    this.pool = new Pool(buildPoolConfig(settings.runtimeUrl, settings));
+    this.pool = new Pool(buildRuntimePoolConfig(settings.runtimeUrl, settings));
     // An idle connection that the server drops must not crash the process: log it, the pool opens a new one.
     this.pool.on('error', (error: Error): void => {
       this.logger.error(`Idle database connection failed: ${error.message}`);
