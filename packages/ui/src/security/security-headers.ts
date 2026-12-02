@@ -20,10 +20,6 @@ export interface CspOptions {
   extraConnectOrigins?: readonly string[];
 }
 
-/** Google Fonts (CSS and font files): the only third-party font host until fonts are self-hosted (S-20). */
-export const FONT_STYLE_HOST = 'https://fonts.googleapis.com';
-export const FONT_FILE_HOST = 'https://fonts.gstatic.com';
-
 /** OpenFreeMap serves the default map style, sprites, glyphs and vector tiles. */
 export const MAP_TILE_HOST = 'https://tiles.openfreemap.org';
 /** The raster fallback basemap (used once if the vector style fails to load). */
@@ -105,9 +101,9 @@ export function buildCsp(options: CspOptions): string {
   const directives: [string, readonly string[]][] = [
     ['default-src', ["'self'"]],
     ['script-src', script],
-    ['style-src', ["'self'", "'unsafe-inline'", FONT_STYLE_HOST]],
+    ['style-src', ["'self'", "'unsafe-inline'"]],
     ['img-src', ["'self'", 'data:', 'blob:', 'https:']],
-    ['font-src', ["'self'", 'data:', FONT_FILE_HOST]],
+    ['font-src', ["'self'", 'data:']],
     ['connect-src', [...connect]],
     ['worker-src', ["'self'", 'blob:']],
     ['manifest-src', ["'self'"]],

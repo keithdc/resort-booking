@@ -4,6 +4,14 @@
  * @dependencies AppProviders, StaffShell
  */
 
+// The font is served from this site, not from Google: no visitor address is sent to a third party (docs/10 S-20).
+// Latin and Latin Extended cover English, French, German, Polish and the other languages of the operators' guests.
+import '@fontsource/source-sans-3/latin-400.css';
+import '@fontsource/source-sans-3/latin-500.css';
+import '@fontsource/source-sans-3/latin-600.css';
+import '@fontsource/source-sans-3/latin-ext-400.css';
+import '@fontsource/source-sans-3/latin-ext-500.css';
+import '@fontsource/source-sans-3/latin-ext-600.css';
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
@@ -29,14 +37,6 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   await headers();
   return (
     <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body>
         <AppProviders>
           <StaffShell>{children}</StaffShell>
