@@ -10,6 +10,7 @@ import type { Request } from 'express';
 import { PublicRateLimitGuard } from '../../shared/http/public-rate-limit';
 import { AvailabilityService } from './availability.service';
 import type { CreateHoldDto } from './dto/create-hold.dto';
+import { PromoCheckDto } from './dto/promo-check.dto';
 import { QuoteQueryDto } from './dto/quote-query.dto';
 import { HoldRateLimiter } from './hold-rate-limiter';
 import { InventoryController } from './inventory.controller';
@@ -44,6 +45,7 @@ describe('InventoryController guardrails', () => {
   const createHold = jest.fn<Promise<Hold>, [CreateHoldDto, boolean, HoldCaller]>();
   const assertHoldCapacity = jest.fn<Promise<void>, [string, string | null, HoldCaps]>();
   const getQuote = jest.fn<Promise<Quote>, [unknown, boolean]>();
+  const assertPromoOpenToGuest = jest.fn<Promise<void>, [unknown]>();
   const searchStays = jest.fn<Promise<HouseSearchResult[]>, [unknown]>();
   const getHouseAvailability = jest.fn<Promise<HouseAvailability>, [string, string, unknown]>();
   const getPropertyAvailability = jest.fn<Promise<PropertyAvailability>, [string, unknown]>();
@@ -61,13 +63,14 @@ describe('InventoryController guardrails', () => {
     assertHoldCapacity.mockImplementation(async () => { calls.push('capacity'); });
     createHold.mockImplementation(async () => { calls.push('createHold'); return HOLD; });
     getQuote.mockResolvedValue({} as Quote);
+    assertPromoOpenToGuest.mockImplementation(async () => { calls.push('promoCheck'); });
     searchStays.mockResolvedValue([]);
     getHouseAvailability.mockResolvedValue({} as HouseAvailability);
     getPropertyAvailability.mockResolvedValue({} as PropertyAvailability);
     const moduleRef = await Test.createTestingModule({
       controllers: [InventoryController],
       providers: [
-        { provide: InventoryService, useValue: { createHold, assertHoldCapacity, getQuote, searchStays, getHold: jest.fn() } },
+        { provide: InventoryService, useValue: { createHold, assertHoldCapacity, getQuote, assertPromoOpenToGuest, searchStays, getHold: jest.fn() } },
         { provide: AvailabilityService, useValue: { getHouseAvailability, getPropertyAvailability } },
         { provide: PromoRateLimiter, useValue: { check: promoCheck } },
         {
@@ -117,6 +120,39 @@ describe('InventoryController guardrails', () => {
       await expect(controller.createHold(BODY, REQUEST)).rejects.toMatchObject({ status: 429 });
 
       expect(createHold).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('checking a promo code when the guest presses Apply', () => {
+    const CHECK = Object.assign(new PromoCheckDto(), {
+      houseId: BODY.houseId,
+      checkIn: BODY.checkIn,
+      checkOut: BODY.checkOut,
+      guestCount: BODY.guestCount,
+      promoCode: 'WELCOME15',
+      bookerEmail: 'ada@example.com',
+    });
+
+    it('limits the caller (speed, then promo attempts) BEFORE looking at who used the code', async () => {
+      await controller.checkPromo(CHECK, REQUEST);
+
+      expect(calls).toEqual(['browseLimit', 'promoLimit', 'promoCheck']);
+      expect(checkBrowse).toHaveBeenCalledWith('203.0.113.7');
+      expect(promoCheck).toHaveBeenCalledWith('203.0.113.7', 'WELCOME15');
+    });
+
+    it('does no lookup for a caller over the limit (nobody can probe emails fast)', async () => {
+      promoCheck.mockRejectedValue(new HttpException({ code: 'PROMO_RATE_LIMITED' }, 429));
+
+      await expect(controller.checkPromo(CHECK, REQUEST)).rejects.toMatchObject({ status: 429 });
+
+      expect(assertPromoOpenToGuest).not.toHaveBeenCalled();
+    });
+
+    it('passes on the refusal when that email already used the code', async () => {
+      assertPromoOpenToGuest.mockRejectedValue(new HttpException({ code: 'PROMO_ALREADY_USED' }, 409));
+
+      await expect(controller.checkPromo(CHECK, REQUEST)).rejects.toMatchObject({ status: 409 });
     });
   });
 

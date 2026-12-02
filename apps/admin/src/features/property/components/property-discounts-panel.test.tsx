@@ -112,7 +112,7 @@ describe('PropertyDiscountsPanel', () => {
     expect(longStay).toContain('All stays');
     expect(longStay).toContain('Automatic: the best one applies');
     expect(longStay).toContain('3 of 10 used');
-    expect(longStay).toContain('Live');
+    expect((within(row('Long stay')).getByRole('switch', { name: /^Active: / }) as HTMLInputElement).checked).toBe(true);
 
     const welcome = plain(row('Welcome code').textContent);
     expect(welcome).toContain('20,00 €');
@@ -121,7 +121,7 @@ describe('PropertyDiscountsPanel', () => {
     expect(welcome).not.toContain('Cedar Cabin');
     expect(welcome).toContain('Coupon: stacks after the automatic discount');
     expect(welcome).toContain('Unlimited');
-    expect(welcome).toContain('Off');
+    expect((within(row('Welcome code')).getByRole('switch', { name: /^Active: / }) as HTMLInputElement).checked).toBe(false);
   });
 
   it('shows a Used up chip only on a discount that has no uses left', async () => {
@@ -140,9 +140,10 @@ describe('PropertyDiscountsPanel', () => {
   });
 
   describe('status and date wording', () => {
-    const statusOf = (name: string): string | null => within(row(name)).getByText(/^(Live|Off|Ended|Used up|Starts .+)$/).textContent;
+    const statusOf = (name: string): string | null => within(row(name)).queryByText(/^(Ended|Used up|Starts .+)$/)?.textContent ?? null;
+    const activeOf = (name: string): boolean => (within(row(name)).getByRole('switch', { name: /^Active: / }) as HTMLInputElement).checked;
 
-    it('shows ONE status per discount: Live, Starts, Ended, Used up or Off', async () => {
+    it('shows the switch as the status of a running or switched-off discount, and says why one that is on is not running', async () => {
       api.fetchDiscounts.mockResolvedValue([
         discount('live', { label: 'Alive' }),
         discount('soon', { label: 'Soon', conditions: [{ kind: 'booking_window', startDate: '2026-12-01', endDate: '2026-12-31' }] }),
@@ -153,22 +154,34 @@ describe('PropertyDiscountsPanel', () => {
       renderPanel();
       await screen.findByRole('table', { name: 'Discounts' });
 
-      expect(statusOf('Alive')).toBe('Live');
+      expect(activeOf('Alive')).toBe(true);
+      expect(statusOf('Alive')).toBeNull();
       expect(statusOf('Soon')).toBe('Starts 1 Dec');
       expect(statusOf('Over')).toBe('Ended');
       expect(statusOf('Gone')).toBe('Used up');
-      expect(statusOf('Paused')).toBe('Off');
-      for (const name of ['Alive', 'Soon', 'Over', 'Gone', 'Paused']) {
-        expect(within(row(name)).getAllByText(/^(Live|Off|Ended|Used up|Starts .+)$/)).toHaveLength(1);
-      }
+      expect(activeOf('Paused')).toBe(false);
+      expect(statusOf('Paused')).toBeNull();
+      expect(within(row('Alive')).queryByText('Live')).toBeNull();
     });
 
-    it('gives each status chip an icon, so colour is not the only signal', async () => {
+    it('gives the reason an icon, so colour is not the only signal', async () => {
+      api.fetchDiscounts.mockResolvedValue([discount('gone', { label: 'Gone', redemptions: 5, maxRedemptions: 5 })]);
       renderPanel();
       await screen.findByRole('table', { name: 'Discounts' });
 
-      const chip = within(row('Long stay')).getByText('Live').closest('.MuiChip-root');
-      expect(chip?.querySelector('svg')).not.toBeNull();
+      const status = within(row('Gone')).getByText('Used up').closest('[data-status]');
+      expect(status?.getAttribute('data-status')).toBe('used_up');
+      expect(status?.querySelector('svg')).not.toBeNull();
+    });
+
+    it('keeps the status beside the Active switch, not in the name cell', async () => {
+      api.fetchDiscounts.mockResolvedValue([discount('gone', { label: 'Gone', redemptions: 5, maxRedemptions: 5 })]);
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      const reason = within(row('Gone')).getByText('Used up');
+      expect(reason.closest('td')).toBe(within(row('Gone')).getByRole('switch', { name: /^Active: / }).closest('td'));
+      expect(row('Gone').querySelector('td')?.textContent).toBe('Gone');
     });
 
     it('describes the dates in plain words, not "booked ..."', async () => {
@@ -205,19 +218,21 @@ describe('PropertyDiscountsPanel', () => {
       renderPanel();
       await screen.findByRole('table', { name: 'Discounts' });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Test 15%' }));
 
       expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe('2026-12-01');
       expect(screen.getByRole('alert').textContent).toContain('Starts in 6 days');
     });
   });
 
-  it('marks only the advertised discounts as Promoted', async () => {
+  it('shows only the advertised discounts as Promoted (the switch is on)', async () => {
     renderPanel();
     await screen.findByRole('table', { name: 'Discounts' });
 
-    expect(plain(row('Long stay').textContent)).toContain('Promoted');
-    expect(plain(row('Welcome code').textContent)).not.toContain('Promoted');
+    const promoted = (name: string): boolean =>
+      (within(row(name)).getByRole('switch', { name: /^Promoted: / }) as HTMLInputElement).checked;
+    expect(promoted('Long stay')).toBe(true);
+    expect(promoted('Welcome code')).toBe(false);
   });
 
   it('shows a helpful empty state', async () => {
@@ -247,13 +262,153 @@ describe('PropertyDiscountsPanel', () => {
     expect((within(dialog).getByLabelText(/^Name/) as HTMLInputElement).value).toBe('Long stay');
   });
 
-  it('opens the editor from the Edit button too', async () => {
+  it('opens the editor from the keyboard too: the name is a button, Enter opens it', async () => {
     renderPanel();
     await screen.findByRole('table');
 
-    await userEvent.click(within(row('Welcome code')).getByRole('button', { name: 'Edit' }));
+    within(row('Welcome code')).getByRole('button', { name: 'Edit Welcome code' }).focus();
+    await userEvent.keyboard('{Enter}');
 
     expect(await screen.findByRole('dialog', { name: 'Edit discount' })).toBeTruthy();
+  });
+
+  it('has no separate Edit button: the row is the way in, and Delete does not open the editor', async () => {
+    renderPanel();
+    await screen.findByRole('table');
+
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    await userEvent.click(within(row('Welcome code')).getByRole('button', { name: 'Delete' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Edit discount' })).toBeNull();
+    expect(await screen.findByRole('dialog', { name: 'Remove this discount?' })).toBeTruthy();
+  });
+
+  it('opens the editor once, not twice, when the name itself is clicked', async () => {
+    renderPanel();
+    await screen.findByRole('table');
+
+    await userEvent.click(within(row('Long stay')).getByRole('button', { name: 'Edit Long stay' }));
+
+    expect(await screen.findAllByRole('dialog', { name: 'Edit discount' })).toHaveLength(1);
+  });
+
+  describe('the Active and Promoted switches', () => {
+    const switchOf = (name: string, kind: 'Active' | 'Promoted'): HTMLInputElement =>
+      within(row(name)).getByRole('switch', { name: new RegExp(`^${kind}: `) }) as HTMLInputElement;
+
+    it('shows each discount as it is saved', async () => {
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      expect(switchOf('Long stay', 'Active').checked).toBe(true);
+      expect(switchOf('Long stay', 'Promoted').checked).toBe(true);
+      expect(switchOf('Welcome code', 'Active').checked).toBe(false);
+      expect(switchOf('Welcome code', 'Promoted').checked).toBe(false);
+    });
+
+    it('switches a discount off at once, keeping everything else it had, without opening the editor', async () => {
+      api.updateDiscount.mockResolvedValue({ ...LONG_STAY, active: false });
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.click(switchOf('Long stay', 'Active'));
+
+      await waitFor(() => expect(api.updateDiscount).toHaveBeenCalledTimes(1));
+      const [id, body] = api.updateDiscount.mock.calls[0] as [string, DiscountWrite];
+      expect(id).toBe('long');
+      expect(body).toMatchObject({ label: 'Long stay', active: false, promoted: true, maxRedemptions: 10, conditions: [{ kind: 'min_nights', nights: 7 }] });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await screen.findByText('Discount switched off')).toBeTruthy();
+      expect(api.fetchDiscounts).toHaveBeenCalledTimes(2);
+    });
+
+    it('switches an automatic discount on and off the website without asking', async () => {
+      api.updateDiscount.mockResolvedValue({ ...LONG_STAY, promoted: false });
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.click(switchOf('Long stay', 'Promoted'));
+
+      await waitFor(() => expect(api.updateDiscount).toHaveBeenCalledTimes(1));
+      expect(api.updateDiscount.mock.calls[0]?.[1]).toMatchObject({ promoted: false, active: true });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(await screen.findByText('Discount is no longer shown on the website')).toBeTruthy();
+    });
+
+    it('asks first before a promo code goes on the website (that makes the code public), and saves only on confirm', async () => {
+      api.updateDiscount.mockResolvedValue({ ...WELCOME, promoted: true });
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.click(switchOf('Welcome code', 'Promoted'));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Show this code on the website?' });
+      expect(dialog.textContent).toContain('WELCOME15');
+      expect(api.updateDiscount).not.toHaveBeenCalled();
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Show on the website' }));
+
+      await waitFor(() => expect(api.updateDiscount).toHaveBeenCalledTimes(1));
+      expect(api.updateDiscount.mock.calls[0]?.[1]).toMatchObject({ promoted: true, active: false });
+    });
+
+    it('saves nothing when the promo code question is answered Cancel', async () => {
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.click(switchOf('Welcome code', 'Promoted'));
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+      expect(api.updateDiscount).not.toHaveBeenCalled();
+    });
+
+    it('turning a promo code OFF the website needs no question', async () => {
+      api.fetchDiscounts.mockResolvedValue([{ ...WELCOME, promoted: true }]);
+      api.updateDiscount.mockResolvedValue({ ...WELCOME, promoted: false });
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.click(switchOf('Welcome code', 'Promoted'));
+
+      await waitFor(() => expect(api.updateDiscount).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('says why when the change is refused, and leaves the list as it was', async () => {
+      api.updateDiscount.mockRejectedValue(new ApiRequestError('Could not change the discount', 409, { code: 'INVALID_DISCOUNT' }));
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.click(switchOf('Long stay', 'Active'));
+
+      expect(await screen.findByText('Could not change the discount')).toBeTruthy();
+      expect(switchOf('Long stay', 'Active').checked).toBe(true);
+    });
+  });
+
+  describe('the column help and the search box', () => {
+    it('explains the Active and Promoted columns with a "?" on each header', async () => {
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.hover(screen.getByRole('button', { name: 'What does Active mean?' }));
+      expect((await screen.findByRole('tooltip')).textContent).toContain('Switched off, it is paused');
+      await userEvent.unhover(screen.getByRole('button', { name: 'What does Active mean?' }));
+      await userEvent.hover(screen.getByRole('button', { name: 'What does Promoted mean?' }));
+      expect(await screen.findByText(/makes the code public/)).toBeTruthy();
+    });
+
+    it('clears the search with the X, and the filters line follows', async () => {
+      renderPanel();
+      await screen.findByRole('table', { name: 'Discounts' });
+
+      await userEvent.type(screen.getByLabelText('Search by name or code'), 'welcome');
+      expect(screen.getByRole('status').textContent).toContain('Showing 1 of 1 matching');
+      await userEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+
+      expect((screen.getByLabelText('Search by name or code') as HTMLInputElement).value).toBe('');
+      expect(screen.getByRole('status').textContent).toBe('Showing 2 of 2');
+    });
   });
 
   describe('delete', () => {
@@ -507,7 +662,7 @@ describe('PropertyDiscountsPanel', () => {
       await screen.findByRole('table', { name: 'Discounts' });
 
       expect(rowsOf()[0]?.textContent).toContain('Once per guest');
-      await userEvent.click(within(rowsOf()[0] as HTMLElement).getByRole('button', { name: 'Edit' }));
+      await userEvent.click(within(rowsOf()[0] as HTMLElement).getByRole('button', { name: 'Edit Welcome code' }));
       expect(await screen.findByRole('dialog', { name: 'Edit discount' })).toBeTruthy();
     });
 

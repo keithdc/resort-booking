@@ -12,6 +12,7 @@ import { breadcrumbJsonLd, propertyJsonLd } from '@/shared/seo/json-ld';
 import { JsonLd } from '@/shared/seo/json-ld-script';
 import { propertyPath } from '@/shared/seo/site-url';
 import { orNotFound } from '@/shared/services/or-not-found';
+import { BackButton } from '@/shared/components/back-button';
 import { CancellationPolicySection } from '@/shared/components/cancellation-policy';
 import { PhotoGallery } from '@/shared/components/photo-gallery';
 import { PropertyMap } from '@/shared/components/property-map';
@@ -83,6 +84,7 @@ export async function PropertyDetailPage({
         ])}
       />
       <Container sx={{ pt: { xs: 3, md: 5 }, pb: 2 }} maxWidth="lg">
+        <BackButton fallbackHref="/properties" label="Back to properties" />
         <BlurFade inView={false}>
           <Typography variant="h3" component="h1">
             {property.name}

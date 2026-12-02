@@ -24,6 +24,16 @@ export class PaymentsController {
   }
 
   /**
+   * The guest leaves the payment step to change something: ends the open payment and gives the dates back.
+   */
+  @Post('holds/:holdId/cancel')
+  @PublicRateLimit('payment')
+  public async cancel(@Param('holdId') holdId: string): Promise<ApiOkBody<null>> {
+    await this.payments.cancelHold(holdId);
+    return { status: 'ok', data: null };
+  }
+
+  /**
    * Test mode only: settle a payment as the provider would. 404 when a real provider is active.
    */
   @Post('payments/:paymentId/mock/complete')

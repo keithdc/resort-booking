@@ -126,6 +126,7 @@ describe('InventoryService pricing', () => {
   const listForHouses = jest.fn<Promise<RatePeriod[]>, [readonly string[], string, string]>();
   const listDiscounts = jest.fn<Promise<Discount[]>, [readonly string[], boolean]>();
   const usedByKey = jest.fn();
+  const unkeyedUses = jest.fn();
   const getHoldById = jest.fn<Promise<HoldRow | null>, [string]>();
   const getPolicySnapshot = jest.fn<Promise<PolicySnapshot>, [string]>();
   const confirmPaidHold = jest.fn<Promise<StayRow | null>, [PoolClient, string]>();
@@ -149,6 +150,7 @@ describe('InventoryService pricing', () => {
     listForHouses.mockResolvedValue([]);
     listDiscounts.mockResolvedValue([]);
     usedByKey.mockResolvedValue(new Set<string>());
+    unkeyedUses.mockResolvedValue([]);
     getPolicySnapshot.mockResolvedValue(POLICY);
     insertBlockRequests.mockResolvedValue(undefined);
     countActiveHolds.mockResolvedValue({ byEmail: 0, byIp: 0 });
@@ -164,7 +166,7 @@ describe('InventoryService pricing', () => {
         { provide: ReservationsService, useValue: { getPolicySnapshot } },
         { provide: PropertyRepository, useValue: { getHouseById, listHousesByPropertySlug, listRequestOptions } },
         { provide: InventoryRepository, useValue: { expireOverdueHolds, countActiveHolds, hasOverlap, insertHold, insertBlockRequests, getHoldById, confirmPaidHold, getConfirmedStay, releaseHold } },
-        { provide: DiscountsRepository, useValue: { listForProperties: listDiscounts, usedByKey } },
+        { provide: DiscountsRepository, useValue: { listForProperties: listDiscounts, usedByKey, unkeyedUses } },
         { provide: GuestEmailKeyService, useValue: { keyFor: (email: string): string => `key:${email}` } },
         { provide: RatesRepository, useValue: { listForHouses } },
         {
@@ -418,6 +420,30 @@ describe('InventoryService pricing', () => {
       getHoldById.mockResolvedValue(null);
 
       await expect(service.getHold('missing')).rejects.toMatchObject({ response: { code: 'HOLD_NOT_FOUND' } });
+    });
+  });
+
+  describe('assertPromoOpenToGuest (the guest pressed Apply)', () => {
+    const CHECK = { houseId: HOUSE_A, checkIn: '2027-07-10', checkOut: '2027-07-12', guestCount: 2, promoCode: 'WELCOME15', bookerEmail: 'ada@example.com' };
+
+    it('refuses with PROMO_ALREADY_USED when the code is once per guest and the email used it', async () => {
+      listDiscounts.mockResolvedValue([discountFor()]);
+      usedByKey.mockResolvedValue(new Set<string>([discountFor().id]));
+
+      await expect(
+        service.assertPromoOpenToGuest(CHECK),
+      ).rejects.toMatchObject({ status: 409, response: { code: 'PROMO_ALREADY_USED' } });
+
+      expect(usedByKey).toHaveBeenCalledWith(undefined, [discountFor().id], `key:${CHECK.bookerEmail}`, null);
+    });
+
+    it('lets the guest apply a code the email has not used', async () => {
+      listDiscounts.mockResolvedValue([discountFor()]);
+      usedByKey.mockResolvedValue(new Set<string>());
+
+      await expect(
+        service.assertPromoOpenToGuest(CHECK),
+      ).resolves.toBeUndefined();
     });
   });
 

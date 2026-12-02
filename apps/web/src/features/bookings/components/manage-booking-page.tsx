@@ -10,6 +10,7 @@ import type { BookingExtra, GuestBooking, RefundSummary } from '@resort-booking/
 import { Alert, Box, Button, Chip, Container, Snackbar, Stack, TextField, Typography } from '@mui/material';
 import { EmailField, isValidEmail } from '@resort-booking/ui/contact';
 import { useEffect, useRef, useState } from 'react';
+import { BackButton } from '@/shared/components/back-button';
 import { formatCents } from '@/shared/utils/money';
 import { revealElement } from '@/shared/utils/responsive';
 import { useManageBooking, type BookingCredentials } from '../hooks/use-manage-booking';
@@ -45,6 +46,7 @@ export function ManageBookingPage({ initialReference = '' }: ManageBookingPagePr
 
   return (
     <Container maxWidth="sm" sx={{ py: { xs: 3, md: 8 } }}>
+      <BackButton fallbackHref="/" label="Back to home" />
       <Typography variant="h3" component="h1" gutterBottom>
         Manage your booking
       </Typography>

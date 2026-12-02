@@ -108,6 +108,28 @@ export class PaymentsService {
   }
 
   /**
+   * The guest backs out of the payment step (to change their details or dates): the open payment attempt is
+   * cancelled and the dates are given back at once, so the guest can hold them again without waiting for the timer.
+   * Repeating the call, or calling it for a hold that already ended, is harmless. Refuses (409) a hold that is
+   * already paid and confirmed, and a payment that settled while the guest was pressing cancel: money is never
+   * left behind a released hold.
+   */
+  public async cancelHold(holdId: string): Promise<void> {
+    const hold = await this.inventory.getHold(holdId);
+    if (hold.status === 'confirmed') {
+      throw new ConflictException({ message: 'This booking is already paid and confirmed', code: 'HOLD_ALREADY_CONFIRMED' });
+    }
+    if (hold.status !== 'active') {
+      return;
+    }
+    const open = await this.payments.findOpenForHold(holdId);
+    if (open !== null && (await this.payments.markEnded(open.id, 'cancelled', 'guest_cancelled')) === null) {
+      throw this.alreadySettled();
+    }
+    await this.inventory.releaseHold(holdId);
+  }
+
+  /**
    * Opens the payment for the balance of a date change (the guest owes more for the new dates).
    * Nothing changes on the booking until it succeeds. Asking again for the same change returns the same
    * open payment; asking for a different change cancels the old attempt first (one open payment per booking).

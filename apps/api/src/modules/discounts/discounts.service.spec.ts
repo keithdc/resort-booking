@@ -119,12 +119,14 @@ describe('DiscountsService', () => {
   const listHousesByPropertyId = jest.fn<Promise<HouseSummary[]>, [string]>();
   const onceOnlyIds = jest.fn();
   const usedByKey = jest.fn();
+  const unkeyedUses = jest.fn();
   const bookerEmailOf = jest.fn();
   const keyFor = jest.fn<string, [string]>();
   let service: DiscountsService;
 
   beforeEach(async (): Promise<void> => {
     jest.resetAllMocks();
+    unkeyedUses.mockResolvedValue([]);
     keyFor.mockImplementation((email: string): string => `key:${email}`);
     getPropertyById.mockResolvedValue(propertyDetail());
     listHousesByPropertyId.mockResolvedValue([houseSummary(HOUSE_A), houseSummary(HOUSE_B)]);
@@ -135,7 +137,7 @@ describe('DiscountsService', () => {
         DiscountsService,
         {
           provide: DiscountsRepository,
-          useValue: { listForProperties, getById, insert, update, delete: remove, recordRedemptions, replaceRedemptions, onceOnlyIds, usedByKey, bookerEmailOf },
+          useValue: { listForProperties, getById, insert, update, delete: remove, recordRedemptions, replaceRedemptions, onceOnlyIds, usedByKey, unkeyedUses, bookerEmailOf },
         },
         {
           provide: GuestEmailKeyService,
@@ -485,6 +487,33 @@ describe('DiscountsService', () => {
         status: 409,
         response: { code: 'PROMO_ALREADY_USED', message: 'This code has already been used with this email address' },
       });
+    });
+
+    it('counts a use made BEFORE the switch was turned on (it has no key): same email is refused', async () => {
+      usedByKey.mockResolvedValue(new Set<string>());
+      unkeyedUses.mockResolvedValue([{ discountId: 'd1', bookerEmail: 'ada@example.com' }]);
+      await expect(service.assertGuestMayUse(lines, 'ada@example.com')).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'PROMO_ALREADY_USED' },
+      });
+      expect(unkeyedUses).toHaveBeenCalledWith(undefined, ['d1'], null);
+    });
+
+    it('does not count an earlier use by a different email', async () => {
+      usedByKey.mockResolvedValue(new Set<string>());
+      unkeyedUses.mockResolvedValue([{ discountId: 'd1', bookerEmail: 'grace@example.com' }]);
+      await expect(service.assertGuestMayUse(lines, 'ada@example.com')).resolves.toBeUndefined();
+    });
+
+    it('refuses a booking that would be recorded when the same email used the code before the switch', async () => {
+      onceOnlyIds.mockResolvedValue(new Set(['d1']));
+      bookerEmailOf.mockResolvedValue('ada@example.com');
+      usedByKey.mockResolvedValue(new Set<string>());
+      unkeyedUses.mockResolvedValue([{ discountId: 'd1', bookerEmail: 'ada@example.com' }]);
+      await expect(service.recordRedemptions(fakeClient(), 'block-1', lines)).rejects.toMatchObject({
+        response: { code: 'PROMO_ALREADY_USED' },
+      });
+      expect(recordRedemptions).not.toHaveBeenCalled();
     });
   });
 

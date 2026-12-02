@@ -6,15 +6,11 @@
 
 'use client';
 
-import ClearIcon from '@mui/icons-material/Clear';
-import SearchIcon from '@mui/icons-material/Search';
 import {
   Alert,
   Box,
   Button,
   Chip,
-  IconButton,
-  InputAdornment,
   Stack,
   Table,
   TableBody,
@@ -22,12 +18,12 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Typography,
 } from '@mui/material';
 import type { BookingSource, StaffReport, StaffReservation } from '@resort-booking/shared-types';
 import { useMemo, useState } from 'react';
 import { StayDetailDialog } from '@/features/reservations/components/stay-detail-dialog';
+import { SearchField } from '@/shared/components/search-field';
 import { StatusChip, statusIcon } from '@/shared/components/status-chip';
 import { bookingFilterStyle } from '@/shared/utils/status-style';
 import { formatCents } from '@/shared/utils/money';
@@ -105,40 +101,15 @@ export function BookingsTab({ report, status, onStatusChange, onChanged }: Booki
         </Alert>
       ) : null}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ mb: 2 }} alignItems={{ md: 'center' }} data-print="hide">
-        <TextField
-          size="small"
+        <SearchField
           label="Search bookings"
           placeholder="Guest, email, reference or stay"
           value={search}
-          onChange={(event): void => {
-            setSearch(event.target.value);
+          onChange={(value): void => {
+            setSearch(value);
             setShown(PAGE_SIZE);
           }}
           sx={{ minWidth: { md: 320 } }}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" aria-hidden />
-                </InputAdornment>
-              ),
-              endAdornment:
-                search === '' ? null : (
-                  <InputAdornment position="end">
-                    <IconButton
-                      size="small"
-                      aria-label="Clear search"
-                      onClick={(): void => {
-                        setSearch('');
-                        setShown(PAGE_SIZE);
-                      }}
-                    >
-                      <ClearIcon fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-            },
-          }}
         />
         <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" role="group" aria-label="Filter by status">
           <Chip

@@ -65,3 +65,18 @@ export function createHold(body: CreateHoldRequest): Promise<Hold> {
 export function fetchHold(holdId: string): Promise<Hold> {
   return getApiOk<Hold>(`/holds/${encodeURIComponent(holdId)}`);
 }
+
+/**
+ * Pressing Apply on a promo code: asks whether this email may use it. The API answers 409 PROMO_ALREADY_USED when a
+ * once-per-guest code was already used with the address, so the guest hears it at once and not after pressing Pay.
+ */
+export function checkPromoForGuest(body: {
+  houseId: string;
+  checkIn: string;
+  checkOut: string;
+  guestCount: number;
+  promoCode: string;
+  bookerEmail: string;
+}): Promise<null> {
+  return getApiOk<null>('/quotes/promo-check', { method: 'POST', body: JSON.stringify(body) });
+}

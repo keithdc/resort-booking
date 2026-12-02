@@ -30,7 +30,8 @@ The payment code runs on a **mock** provider today (`docs/05`, `docs/14`). The r
 - send an `Idempotency-Key` on every create and refund call;
 - throw `ProviderOutcomeUnknownError` on timeouts and 5xx answers, so the booking is never treated as failed when the money may have moved (the reconciler, `docs/14`, settles it);
 - verify webhook signatures with the live secret, and be tested against Stripe's test mode before any live key is set;
-- store only the provider reference, never card data.
+- store only the provider reference, never card data;
+- cancel the payment intent at the provider when a guest backs out of the payment step. Today `POST /holds/:holdId/cancel` (the guest's "Cancel and edit my details" button) ends our payment row and frees the dates; with the mock provider that is enough, with real Stripe the intent must also be cancelled there (and a payment that settles at the same moment follows the late-payment rules in `docs/14`).
 
 ### 1.3 Emails to the guest: PAUSED until the payment method is known
 

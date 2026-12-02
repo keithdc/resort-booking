@@ -99,7 +99,7 @@ export class DiscountsService {
     if (lines.length === 0 || email === null || email === undefined || email.trim() === '') {
       return;
     }
-    const used = await this.discounts.usedByKey(
+    const used = await this.usedByGuest(
       undefined,
       lines.map((line): string => line.discountId),
       this.emailKeys.keyFor(email),
@@ -147,6 +147,26 @@ export class DiscountsService {
   }
 
   /**
+   * Which of these once-per-guest discounts this guest (email key) already used. Uses recorded since the switch was on
+   * match by key. Uses recorded BEFORE the switch was turned on have no key, so they are matched by the email of their
+   * booking instead: turning the switch on later must count what happened earlier, not start everyone from zero.
+   */
+  private async usedByGuest(
+    executor: PoolClient | undefined,
+    discountIds: readonly string[],
+    key: string,
+    exceptBookingId: string | null,
+  ): Promise<Set<string>> {
+    const used = new Set(await this.discounts.usedByKey(executor, discountIds, key, exceptBookingId));
+    for (const earlier of await this.discounts.unkeyedUses(executor, discountIds, exceptBookingId)) {
+      if (this.emailKeys.keyFor(earlier.bookerEmail) === key) {
+        used.add(earlier.discountId);
+      }
+    }
+    return used;
+  }
+
+  /**
    * The rows to record: each discount with its amount, and the booking's email key for the ones limited to one use per
    * guest. Throws `PROMO_ALREADY_USED` when that key already used one of them in another booking.
    */
@@ -165,7 +185,7 @@ export class DiscountsService {
       const email = await this.discounts.bookerEmailOf(client, bookingId);
       key = email === null ? null : this.emailKeys.keyFor(email);
       if (key !== null) {
-        const used = await this.discounts.usedByKey(client, [...limited], key, exceptBookingId);
+        const used = await this.usedByGuest(client, [...limited], key, exceptBookingId);
         if (used.size > 0) {
           throw promoAlreadyUsed();
         }

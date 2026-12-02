@@ -24,3 +24,11 @@ export function completeMockPayment(paymentId: string, outcome: MockPaymentOutco
     body: JSON.stringify({ outcome }),
   });
 }
+
+/**
+ * The guest leaves the payment step to change something: the open payment is cancelled and the dates are given back at
+ * once. The API refuses (409) when the booking is already paid, so this can never undo a confirmed stay.
+ */
+export function cancelHold(holdId: string): Promise<null> {
+  return getApiOk<null>(`/holds/${encodeURIComponent(holdId)}/cancel`, { method: 'POST' });
+}

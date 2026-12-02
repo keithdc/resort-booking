@@ -19,6 +19,7 @@ import type {
 import {
   Alert,
   Box,
+  Button,
   Checkbox,
   FormControl,
   FormControlLabel,
@@ -38,6 +39,7 @@ import { StayDateField } from '@/shared/components/stay-date-field';
 import { useBelowDesktop } from '@/shared/hooks/use-compact-screen';
 import { useHouseAvailability } from '@/shared/hooks/use-availability';
 import { ApiRequestError } from '@/shared/services/api-client';
+import { cancelHold } from '@/shared/services/payments-api';
 import { maxNightsFor } from '@/shared/utils/disabled-dates';
 import { formatCents } from '@/shared/utils/money';
 import { nightsHint } from '@/shared/utils/offers';
@@ -45,10 +47,11 @@ import { revealElement, scrollToElement } from '@/shared/utils/responsive';
 import { addDaysIsoDate, clampStayNights, todayIsoDate } from '@/shared/utils/today-iso';
 import { withDefaultStay, type StayQuery } from '@/shared/utils/stay-query';
 import { usePublishStayQuote } from '../context/stay-quote-context';
-import { createHold, fetchQuote } from '../services/inventory-api';
+import { checkPromoForGuest, createHold, fetchQuote } from '../services/inventory-api';
 import { isWarningReached, remainingSecondsUntil, secondsBetween } from '../utils/hold-countdown';
 import { checkoutBlockers, describeCheckoutBlockers } from '../utils/checkout-blockers';
 import { BookingConfirmed } from './booking-confirmed';
+import { ExtraServicesHighlight } from './extra-services-highlight';
 import { HoldCountdown } from './hold-countdown';
 import { MockPaymentPanel } from './mock-payment-panel';
 import { PromoCodeField } from './promo-code-field';
@@ -115,9 +118,14 @@ export function CheckoutForm({
   // Set when the API says this email already used a once-per-guest code (the quote cannot know the email, so the guest
   // learns it when pressing Pay). The code is taken off and the price refreshes: Pay again continues without it.
   const [promoUsed, setPromoUsed] = useState<string | null>(null);
+  // True while Apply asks the API whether this email may use the code.
+  const [applyingPromo, setApplyingPromo] = useState(false);
   // Set when the API says the dates went to someone else between the quote and the hold.
   const [datesTaken, setDatesTaken] = useState(false);
   const [pending, setPending] = useState(false);
+  // Backing out of the payment step (to change details or dates).
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(Date.now());
 
   const guestCount = Number.parseInt(fields.guestCount, 10);
@@ -220,6 +228,60 @@ export function CheckoutForm({
     }),
   );
 
+  /** Leaves the payment step: the API ends the payment and frees the dates, then the form comes back as it was filled. */
+  const onCancelPayment = async (): Promise<void> => {
+    if (hold === null) {
+      return;
+    }
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await cancelHold(hold.id);
+      setHold(null);
+    } catch (error: unknown) {
+      setCancelError(error instanceof ApiRequestError ? error.message : 'Could not cancel. Please try again.');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  /**
+   * Apply on the promo code. When the email is already filled in, the API is asked first whether this address may use the
+   * code (a once-per-guest code already used with it is refused here, with the same plain message as at Pay). With no
+   * valid email yet the code is applied for the price and checked when the dates are held. Any other trouble reaching the
+   * check applies the code anyway: Pay checks again, so nothing is ever let through by skipping it.
+   */
+  const onApplyPromo = async (): Promise<void> => {
+    const code = promoInput.trim();
+    setPromoUsed(null);
+    if (code === '' || !isValidEmail(fields.bookerEmail)) {
+      setAppliedPromo(code);
+      return;
+    }
+    setApplyingPromo(true);
+    try {
+      await checkPromoForGuest({
+        houseId: house.id,
+        checkIn: fields.checkIn,
+        checkOut,
+        guestCount,
+        promoCode: code,
+        bookerEmail: fields.bookerEmail.trim(),
+      });
+      setAppliedPromo(code);
+    } catch (error: unknown) {
+      if (error instanceof ApiRequestError && error.status === 409 && error.code === 'PROMO_ALREADY_USED') {
+        setPromoUsed(error.message);
+        setAppliedPromo('');
+        setPromoInput('');
+      } else {
+        setAppliedPromo(code);
+      }
+    } finally {
+      setApplyingPromo(false);
+    }
+  };
+
   const onHold = async (): Promise<void> => {
     setPending(true);
     setHoldError(null);
@@ -303,6 +365,16 @@ export function CheckoutForm({
                 Bank transfer: the operator confirms your booking once your payment arrives.
               </Typography>
             ) : null}
+            {cancelError === null ? null : <Alert severity="error">{cancelError}</Alert>}
+            <Button
+              variant="text"
+              color="inherit"
+              onClick={(): void => void onCancelPayment()}
+              disabled={cancelling}
+              sx={{ minHeight: 44, color: 'text.secondary' }}
+            >
+              {cancelling ? 'Cancelling…' : 'Cancel and edit my details'}
+            </Button>
           </Stack>
         </Box>
       </BorderBeam>
@@ -473,24 +545,7 @@ export function CheckoutForm({
           }}
         />
         ) : null}
-        {extras.length > 0 ? (
-          <Box>
-            <Typography variant="subtitle2" component="h3">
-              Extra services
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Priced extras can be added after you pay. “Ask us” extras wait for staff to confirm.
-            </Typography>
-            {extras.map((extra): React.JSX.Element => (
-              <Typography key={extra.id} variant="body2">
-                {extra.name}
-                {extra.kind === 'instant'
-                  ? ` · ${formatCents(extra.priceCents, extra.currencyCode)}`
-                  : ' · ask us if available'}
-              </Typography>
-            ))}
-          </Box>
-        ) : null}
+        <ExtraServicesHighlight extras={extras} />
         <FormControl>
           <FormLabel>Pay</FormLabel>
           <RadioGroup
@@ -520,7 +575,7 @@ export function CheckoutForm({
             {holdError !== null ? <Alert severity="error">{holdError}</Alert> : null}
             {promoUsed !== null ? (
               <Alert severity="warning" role="alert">
-                {promoUsed}. The price now shows without the code: press Pay to continue.
+                {promoUsed}.
               </Alert>
             ) : null}
             {datesTaken ? (
@@ -535,10 +590,8 @@ export function CheckoutForm({
           onChange={setPromoInput}
           appliedCode={appliedPromo}
           result={quote?.promoCode ?? null}
-          onApply={(): void => {
-            setPromoUsed(null);
-            setAppliedPromo(promoInput.trim());
-          }}
+          disabled={applyingPromo}
+          onApply={(): void => void onApplyPromo()}
           onRemove={(): void => {
             setPromoUsed(null);
             setPromoInput('');
