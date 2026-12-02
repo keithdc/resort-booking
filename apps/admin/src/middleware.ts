@@ -4,7 +4,7 @@
  * @dependencies @resort-booking/ui/security, public-paths, bff-http (cookie name)
  */
 
-import { buildCsp, cspHeaderName, generateNonce, originOf, parseOriginList } from '@resort-booking/ui/security';
+import { buildCsp, checkDemoGate, cspHeaderName, DEMO_GATE_DENIED_HEADERS, generateNonce, originOf, parseOriginList } from '@resort-booking/ui/security';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isPublicPath } from '@/shared/utils/public-paths';
 
@@ -14,6 +14,11 @@ import { isPublicPath } from '@/shared/utils/public-paths';
  * `CSP_REPORT_ONLY=true` reports violations without blocking.
  */
 export function middleware(request: NextRequest): NextResponse {
+  // Optional demo password (DEMO_GATE_USER and DEMO_GATE_PASSWORD, docs/20). Off unless both are set.
+  if (checkDemoGate(request.headers.get('authorization'), process.env.DEMO_GATE_USER, process.env.DEMO_GATE_PASSWORD) === 'denied') {
+    return new NextResponse('Demo access: sign in with the demo user and password.', { status: 401, headers: { ...DEMO_GATE_DENIED_HEADERS } });
+  }
+
   const nonce = generateNonce();
   const headerName = cspHeaderName(process.env.CSP_REPORT_ONLY === 'true');
   const policy = buildCsp({

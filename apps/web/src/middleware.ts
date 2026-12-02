@@ -4,7 +4,7 @@
  * @dependencies @resort-booking/ui/security
  */
 
-import { buildCsp, cspHeaderName, generateNonce, originOf, parseOriginList } from '@resort-booking/ui/security';
+import { buildCsp, checkDemoGate, cspHeaderName, DEMO_GATE_DENIED_HEADERS, generateNonce, originOf, parseOriginList } from '@resort-booking/ui/security';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /**
@@ -13,6 +13,11 @@ import { NextResponse, type NextRequest } from 'next/server';
  * `CSP_EXTRA_CONNECT_ORIGINS` adds hosts for a self-hosted map style or tile server.
  */
 export function middleware(request: NextRequest): NextResponse {
+  // Optional demo password (DEMO_GATE_USER and DEMO_GATE_PASSWORD, docs/20). Off unless both are set.
+  if (checkDemoGate(request.headers.get('authorization'), process.env.DEMO_GATE_USER, process.env.DEMO_GATE_PASSWORD) === 'denied') {
+    return new NextResponse('Demo access: sign in with the demo user and password.', { status: 401, headers: { ...DEMO_GATE_DENIED_HEADERS } });
+  }
+
   const nonce = generateNonce();
   const reportOnly = process.env.CSP_REPORT_ONLY === 'true';
   const policy = buildCsp({

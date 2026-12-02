@@ -17,3 +17,6 @@ export {
   parseOriginList,
 } from './security-headers';
 export type { CspOptions, HeaderEntry } from './security-headers';
+
+export { DEMO_GATE_DENIED_HEADERS, checkDemoGate } from './demo-gate';
+export type { DemoGateResult } from './demo-gate';

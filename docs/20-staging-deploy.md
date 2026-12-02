@@ -33,6 +33,7 @@ So a public demo has to run the API as `NODE_ENV=development`, and that also swi
 - **Fake data only.** No real guests, no real emails, no real photos of private people.
 - **Keep it closed to the public.** Put a password in front of all three sites (the host's basic-auth or access-control feature, or a reverse proxy) and share it only with the people who should see the demo.
 - Set your own `STAFF_OWNER_EMAIL` and a long `STAFF_OWNER_PASSWORD` (not the README login), `ALLOW_REGISTRATION=false`, and `CORS_ORIGINS` to the guest site's exact address.
+- With the free Vercel + Render setup in section 6, the two websites are behind a demo password but the API address is not.
 - Never point a demo at a database that holds real data, and never reuse its keys for production.
 
 When real payments are built, the same images run as `NODE_ENV=production` with the full list from `docs/11` (production checklist) and `docs/19` (section C). Nothing in the images changes.
@@ -72,17 +73,74 @@ ALLOW_REGISTRATION=false
 4. Check `GET /health` on the API answers `{"ok":true}` and point an uptime monitor at it (`docs/15`).
 5. Open the guest site: search, hold, mock payment, confirmation. Open the admin: sign in, see the booking.
 
-## 6. Choosing where it runs (not decided yet)
+## 6. Free demo online: Vercel + Render + Neon + Upstash
 
-Any host that runs Docker images and gives HTTPS works. Two practical shapes:
+No server of your own to maintain: four free accounts, each doing one job. Free plans change, so check each one's current limits. This is a throw-away demo, not production.
 
-- **One small server** (a VPS in the EU) running the three containers plus Postgres and Redis with Docker Compose, and a reverse proxy such as Caddy for HTTPS and the password. Cheapest, one place to look.
-- **A container platform** (three services plus managed Postgres and Redis). More to click through, less to maintain.
+| Job | Service | Notes |
+| --- | --- | --- |
+| Guest site and admin | Vercel (Hobby) | Two projects from this one repository. |
+| API | Render (free web service, from `apps/api/Dockerfile`) | Sleeps after about 15 minutes idle; the first click then takes about a minute. Background jobs (calendar sync, hold expiry) pause while it sleeps. |
+| Postgres | Neon (free, Frankfurt) | Pauses when idle and wakes by itself. |
+| Redis | Upstash (free, EU region) | TCP address starting with `rediss://` (TLS is switched on by the address; the API needs no change). |
 
-Ask the owner who pays for the hosting and which region the data must stay in (`docs/19` B2). Until that is decided, a staging copy on either shape is fine.
+### Order
 
-## 7. Still open
+1. **Neon:** create a project in an EU region. Copy the **direct** connection string (the host WITHOUT `-pooler`). The pooled one rejects the query limits the API sends on every connection (section 4), so the API would not start.
+2. **Upstash:** create a Redis database in an EU region, copy the `rediss://default:<password>@<host>:6379` address (not the REST address).
+3. **Render:** New > Web Service > this repository, branch of your choice. Runtime **Docker**, Dockerfile path `apps/api/Dockerfile`, build context the repository root (`.`). Health check path `/health`. Choose a hard-to-guess service name: its address is the API address. Settings (Environment tab):
+
+```
+NODE_ENV=development
+PAYMENT_PROVIDER=mock
+ALLOW_MOCK_PAYMENTS=true
+DATABASE_URL=<Neon direct string>      # the API applies pending migrations itself in development mode
+DATABASE_POOL_MAX=5
+REDIS_URL=<Upstash rediss:// address>
+CORS_ORIGINS=https://<guest project>.vercel.app
+API_PUBLIC_URL=https://<service>.onrender.com
+TRUST_PROXY=1
+STAFF_OWNER_EMAIL=<your demo owner email>
+STAFF_OWNER_PASSWORD=<a long password>
+ALLOW_REGISTRATION=false
+```
+
+   The CORS address is known only after step 4: create the Vercel project first, copy its address, then come back and set it.
+4. **Vercel, guest site:** Add New > Project > this repository. **Root Directory** `apps/web`. Keep "include source files outside of the Root Directory" ON (the apps use `packages/ui`). Settings:
+
+```
+NEXT_PUBLIC_API_URL=https://<service>.onrender.com
+NEXT_PUBLIC_SITE_URL=https://<guest project>.vercel.app
+SITE_URL=https://<guest project>.vercel.app
+DEMO_GATE_USER=demo
+DEMO_GATE_PASSWORD=<the demo password>
+```
+
+5. **Vercel, admin:** a second project, Root Directory `apps/admin`:
+
+```
+API_URL=https://<service>.onrender.com
+DEMO_GATE_USER=demo
+DEMO_GATE_PASSWORD=<the demo password>
+```
+
+6. Open both sites (the browser asks for the demo user and password), then do the checks in section 5, step 5. The first request after a pause is slow: that is Render waking up.
+
+### The demo password (`DEMO_GATE_USER` + `DEMO_GATE_PASSWORD`)
+
+Both apps ask for HTTP Basic credentials when, and only when, both settings are present (never set them on production). It protects the two websites. **It does not protect the API address:** the guest site calls the API from the browser, and the mock payment endpoint confirms a stay without paying. Anyone who learns the API address could call it directly. So keep the Render name hard to guess, do not post the address, keep sign-up closed, and remember the data is fake. This is one more reason a demo is not production.
+
+### Vercel build notes
+
+`next.config.ts` imports `../../packages/ui/src/...` and the apps transpile the shared packages, which is why the outside-the-root-directory setting must stay on. The `prebuild` script copies the MapLibre worker into `public/`; nothing else is needed.
+
+## 7. One server of your own (later)
+
+Any host that runs Docker images works: a small EU VPS running the three containers plus Postgres and Redis with Docker Compose and a reverse proxy (Caddy) for HTTPS and the password. Not written or tested yet. Cloudflare Tunnel plus Cloudflare Access is a free alternative for a demo on a laptop.
+
+## 8. Still open
 
 - A Compose file and proxy configuration for the one-server shape (not written or tested).
 - A deploy workflow in GitHub Actions (today it only tests and scans).
 - Image scanning and pinned base-image digests before production.
+- Deploying to Vercel and Render themselves has not been tried yet: the steps in section 6 are from their documentation, not from a run. Fix this section with whatever turns out to differ.
