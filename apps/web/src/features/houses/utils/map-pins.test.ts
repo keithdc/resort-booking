@@ -137,6 +137,12 @@ describe('toPinViews', () => {
     );
   });
 
+  it('carries what the preview card shows: place, capacity, photo and trip length', () => {
+    const [view] = toPinViews(groupByLocation([result('a', 'Lake Chalet', 64000, 45.8, 6.1)]), STAY);
+
+    expect(view?.stays[0]).toMatchObject({ city: 'Annecy', capacity: 4, coverPhotoUrl: null, nightsLabel: 'for 2 nights' });
+  });
+
   it('does not reorder the results it was given', () => {
     const pins = groupByLocation([result('a', 'A', 9000, 45.8, 6.1), result('b', 'B', 1000, 45.8, 6.1)]);
 
