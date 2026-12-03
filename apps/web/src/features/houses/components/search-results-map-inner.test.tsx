@@ -4,7 +4,7 @@
  * @feature houses
  */
 
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { setWorkerUrl } from 'maplibre-gl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MapPinView } from '../utils/map-pins';
@@ -93,6 +93,10 @@ function pin(count: number): MapPinView {
       name: `Stay ${String(index)}`,
       priceLabel: `${String(100 + index)},00 €`,
       href: `/properties/p/stays/s${String(index)}`,
+      city: 'Annecy',
+      capacity: 4,
+      coverPhotoUrl: null,
+      nightsLabel: 'for 2 nights',
     })),
   };
 }
@@ -168,5 +172,80 @@ describe('SearchResultsMapInner', () => {
 
     expect(onHover).toHaveBeenNthCalledWith(1, 'h0');
     expect(onHover).toHaveBeenNthCalledWith(2, null);
+  });
+
+  it('opens a preview card with the stay\'s details when its pill is clicked, instead of leaving the map', () => {
+    render(<SearchResultsMapInner pins={[pin(2)]} activeHouseId={null} onHoverHouse={vi.fn<(id: string | null) => void>()} />);
+    expect(screen.queryByLabelText('Stay 1 preview')).toBeNull();
+
+    const [, second] = chips();
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      second?.dispatchEvent(click);
+    });
+
+    expect(click.defaultPrevented).toBe(true);
+    const card = screen.getByLabelText('Stay 1 preview');
+    expect(card.textContent).toContain('Annecy · Sleeps 4');
+    expect(card.textContent).toContain('101,00 € for 2 nights');
+    expect(card.querySelector('a')?.getAttribute('href')).toBe('/properties/p/stays/s1');
+    expect(chips()[1]?.dataset.active).toBe('true');
+    expect(chips()[0]?.dataset.active).toBe('false');
+  });
+
+  it('lets a modifier-click still open the stay in a new tab', () => {
+    render(<SearchResultsMapInner pins={[pin(1)]} activeHouseId={null} onHoverHouse={vi.fn<(id: string | null) => void>()} />);
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey: true });
+    act(() => {
+      chips()[0]?.dispatchEvent(click);
+    });
+
+    expect(click.defaultPrevented).toBe(false);
+    expect(screen.queryByLabelText('Stay 0 preview')).toBeNull();
+  });
+
+  it('closes the preview card with its close button and with Escape', () => {
+    render(<SearchResultsMapInner pins={[pin(1)]} activeHouseId={null} onHoverHouse={vi.fn<(id: string | null) => void>()} />);
+    const open = (): void => {
+      act(() => {
+        chips()[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+      });
+    };
+
+    open();
+    act(() => {
+      screen.getByRole('button', { name: 'Close preview' }).click();
+    });
+    expect(screen.queryByLabelText('Stay 0 preview')).toBeNull();
+
+    open();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    expect(screen.queryByLabelText('Stay 0 preview')).toBeNull();
+  });
+
+  it('on a phone opens the preview as a bottom sheet (a dialog on top of the page), not inside the map', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: vi.fn<() => void>(),
+      removeEventListener: vi.fn<() => void>(),
+      addListener: vi.fn<() => void>(),
+      removeListener: vi.fn<() => void>(),
+    }));
+    try {
+      const { container } = render(<SearchResultsMapInner pins={[pin(1)]} activeHouseId={null} onHoverHouse={vi.fn<(id: string | null) => void>()} />);
+      act(() => {
+        chips()[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+      });
+
+      const sheet = screen.getByLabelText('Stay 0 preview');
+      expect(container.contains(sheet)).toBe(false);
+      expect(screen.getByRole('link', { name: 'View this stay' }).getAttribute('href')).toBe('/properties/p/stays/s0');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

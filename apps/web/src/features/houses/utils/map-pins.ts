@@ -23,6 +23,12 @@ export interface MapPinStayView {
   name: string;
   priceLabel: string;
   href: string;
+  /** For the preview card shown when the guest taps the stay on the map. */
+  city: string;
+  capacity: number;
+  coverPhotoUrl: string | null;
+  /** "for 2 nights", empty when the API gave no quote length. */
+  nightsLabel: string;
 }
 
 /** A pin ready to draw: every stay at the place, each with its own price. */
@@ -82,6 +88,10 @@ export function toPinViews(pins: readonly MapPin[], stay: StayQuery): MapPinView
         name: result.house.name,
         priceLabel: formatCents(result.quote.totalCents, result.quote.currencyCode),
         href: houseHref(result.house.propertySlug, result.house.slug, stay),
+        city: result.house.propertyCity,
+        capacity: result.house.capacity,
+        coverPhotoUrl: result.house.coverPhotoUrl,
+        nightsLabel: result.quote.nights > 0 ? `for ${String(result.quote.nights)} night${result.quote.nights === 1 ? '' : 's'}` : '',
       })),
     };
   });
