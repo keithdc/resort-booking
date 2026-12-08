@@ -6,13 +6,16 @@
 
 'use client';
 
+import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { installStyleFallback } from '@resort-booking/ui/map';
 import { LngLatBounds, Map, Marker, NavigationControl, Popup } from 'maplibre-gl';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MAP_STYLE_URL } from '@/shared/map/map-config';
 import { ensureMapWorker } from '@/shared/map/maplibre-worker';
 import type { MapPinStayView, MapPinView } from '../utils/map-pins';
+import { StayPreviewCard } from './stay-preview-card';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 /** Stays shown as chips before the rest collapse into "+N more". */
@@ -35,13 +38,19 @@ interface Palette {
 
 /**
  * Every stay on the map with its own price: at each place a small stack of chips ("Lake Chalet
- * 960 €"), one per stay. A chip opens its stay; hovering it lights up the matching card. Anything
+ * 960 €"), one per stay. Clicking a chip opens a preview card of that stay (photo, price, link); hovering it lights up the matching card. Anything
  * past a few stays collapses into "+N more", which opens a list. All text arrives ready-made.
  */
 export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: SearchResultsMapInnerProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chipsByHouse = useRef<Record<string, HTMLAnchorElement>>({});
+  const mapRef = useRef<Map | null>(null);
+  // Where the desktop preview card is drawn: the element of a map marker at the stay's coordinates.
+  const [popupHost, setPopupHost] = useState<HTMLElement | null>(null);
+  const phone = useMediaQuery('(max-width: 899.95px)', { noSsr: true });
   const theme = useTheme();
+  // The stay whose preview card is open (tapped on the map). Cleared when the results change.
+  const [selectedHouseId, setSelectedHouseId] = useState<string | null>(null);
   const palette = useMemo(
     (): Palette => ({
       paper: theme.palette.background.paper,
@@ -60,6 +69,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
 
   // --- Build the map and its chips when the results change ---
   useEffect((): (() => void) => {
+    setSelectedHouseId(null);
     const node = containerRef.current;
     const first = pins[0];
     if (node === null || first === undefined) {
@@ -75,6 +85,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
       dragRotate: false,
       pitchWithRotate: false,
     });
+    mapRef.current = map;
     installStyleFallback(map);
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
@@ -87,7 +98,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
       Object.assign(stack.style, { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' });
       const visible = pin.stays.length > MAX_VISIBLE_CHIPS ? pin.stays.slice(0, MAX_VISIBLE_CHIPS - 1) : pin.stays;
       for (const stay of visible) {
-        const chip = stayChip(stay, palette, hoverRef);
+        const chip = stayChip(stay, palette, hoverRef, setSelectedHouseId);
         chips[stay.houseId] = chip;
         stack.appendChild(chip);
       }
@@ -112,6 +123,8 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
       const padding = touchSized() ? { top: 150, bottom: 60, left: 130, right: 130 } : 90;
       map.fitBounds(bounds, { padding, maxZoom: 13, duration: 0 });
     }
+    // Tapping the bare map closes the preview card (chip clicks stop before they get here).
+    map.on('click', (): void => setSelectedHouseId(null));
     const resize = (): void => {
       map.resize();
     };
@@ -124,6 +137,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
         marker.remove();
       });
       chipsByHouse.current = {};
+      mapRef.current = null;
       map.remove();
     };
   }, [pins, palette]);
@@ -131,7 +145,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
   // --- Highlight the active stay's chip without rebuilding anything ---
   useEffect((): void => {
     for (const [houseId, chip] of Object.entries(chipsByHouse.current)) {
-      const active = houseId === activeHouseId;
+      const active = houseId === activeHouseId || houseId === selectedHouseId;
       chip.style.background = active ? accent : paper;
       chip.style.color = active ? onAccent : ink;
       chip.style.borderColor = active ? accent : border;
@@ -140,9 +154,67 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
       chip.dataset.active = active ? 'true' : 'false';
       chip.style.zIndex = active ? '3' : '1';
     }
-  }, [activeHouseId, pins, accent, onAccent, paper, ink, border]);
+  }, [activeHouseId, selectedHouseId, pins, accent, onAccent, paper, ink, border]);
 
-  return <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} aria-label="Map of available stays" />;
+  // Escape closes the preview card.
+  useEffect((): (() => void) => {
+    if (selectedHouseId === null) {
+      return (): void => undefined;
+    }
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setSelectedHouseId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return (): void => window.removeEventListener('keydown', onKey);
+  }, [selectedHouseId]);
+
+  const selectedPin = pins.find((pin): boolean => pin.stays.some((stay): boolean => stay.houseId === selectedHouseId)) ?? null;
+  const selectedStay = selectedPin?.stays.find((stay): boolean => stay.houseId === selectedHouseId) ?? null;
+
+  // Desktop: the card is a marker anchored just under the stay's pin (the same kind of marker the price
+  // pills use), so it floats on the coordinate and follows it as the map moves. The map slides so there is room.
+  const popupLng = selectedPin?.longitude;
+  const popupLat = selectedPin?.latitude;
+  useEffect((): (() => void) => {
+    const map = mapRef.current;
+    if (map === null || phone || popupLng === undefined || popupLat === undefined) {
+      return (): void => undefined;
+    }
+    const host = document.createElement('div');
+    host.style.zIndex = '10';
+    const marker = new Marker({ element: host, anchor: 'top', offset: [0, 16] }).setLngLat([popupLng, popupLat]).addTo(map);
+    map.easeTo({ center: [popupLng, popupLat], offset: [0, -90], duration: reducedMotion() ? 0 : 300 });
+    setPopupHost(host);
+    return (): void => {
+      marker.remove();
+      setPopupHost(null);
+    };
+  }, [popupLng, popupLat, phone]);
+
+  const closeCard = (): void => setSelectedHouseId(null);
+
+  return (
+    <>
+      <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} aria-label="Map of available stays" />
+      {selectedStay === null
+        ? null
+        : phone
+          ? <StayPreviewCard variant="sheet" stay={selectedStay} onClose={closeCard} onHover={undefined} />
+          : popupHost !== null
+            ? createPortal(
+                <StayPreviewCard
+                  variant="popup"
+                  stay={selectedStay}
+                  onClose={closeCard}
+                  onHover={(hovering): void => onHoverHouse(hovering ? selectedStay.houseId : null)}
+                />,
+                popupHost,
+              )
+            : null}
+    </>
+  );
 }
 
 /**
@@ -152,6 +224,7 @@ function stayChip(
   stay: MapPinStayView,
   palette: Palette,
   hover: { current: (houseId: string | null) => void },
+  select: (houseId: string) => void,
 ): HTMLAnchorElement {
   const chip = document.createElement('a');
   chip.href = stay.href;
@@ -163,6 +236,15 @@ function stayChip(
   const price = document.createElement('span');
   price.textContent = stay.priceLabel;
   chip.append(name, price);
+  // A plain click opens the preview card; ctrl/cmd/middle-click still opens the stay (it is a real link).
+  chip.addEventListener('click', (event): void => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    select(stay.houseId);
+  });
   chip.addEventListener('mouseenter', (): void => hover.current(stay.houseId));
   chip.addEventListener('mouseleave', (): void => hover.current(null));
   chip.addEventListener('focus', (): void => hover.current(stay.houseId));
