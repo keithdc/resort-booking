@@ -16,6 +16,8 @@ const maplibre = vi.hoisted(() => {
     elements: [] as HTMLElement[],
     handlers: [] as string[],
     rotationDisabled: 0,
+    eased: [] as Record<string, unknown>[],
+    popups: [] as { lngLat: number[]; removed: boolean; offset: unknown }[],
   };
   class FakeMap {
     public touchZoomRotate = { disableRotation: (): void => { state.rotationDisabled += 1; } };
@@ -35,22 +37,44 @@ const maplibre = vi.hoisted(() => {
     public resize(): void {
       return;
     }
+    public easeTo(options: Record<string, unknown>): this {
+      state.eased.push(options);
+      return this;
+    }
     public remove(): void {
       return;
     }
   }
   class FakeMarker {
-    public constructor(options: { element: HTMLElement }) {
-      state.elements.push(options.element);
+    private readonly element: HTMLElement;
+    private readonly preview: { lngLat: number[]; removed: boolean; offset: unknown } | null;
+    public constructor(options: { element: HTMLElement; anchor?: string; offset?: unknown }) {
+      this.element = options.element;
+      // The preview card is the only marker anchored at its top edge (price pills sit above their pin).
+      this.preview = options.anchor === 'top' ? { lngLat: [], removed: false, offset: options.offset } : null;
+      if (this.preview === null) {
+        state.elements.push(options.element);
+      } else {
+        state.popups.push(this.preview);
+      }
     }
-    public setLngLat(): this {
+    public setLngLat(lngLat: number[]): this {
+      if (this.preview !== null) {
+        this.preview.lngLat = lngLat;
+      }
       return this;
     }
     public addTo(): this {
+      if (this.preview !== null) {
+        document.body.appendChild(this.element);
+      }
       return this;
     }
     public remove(): void {
-      return;
+      if (this.preview !== null) {
+        this.preview.removed = true;
+        this.element.remove();
+      }
     }
   }
   class FakeBounds {
@@ -111,6 +135,8 @@ describe('SearchResultsMapInner', () => {
     maplibre.state.elements = [];
     maplibre.state.handlers = [];
     maplibre.state.rotationDisabled = 0;
+    maplibre.state.eased = [];
+    maplibre.state.popups = [];
   });
   afterEach(cleanup);
 
@@ -191,6 +217,22 @@ describe('SearchResultsMapInner', () => {
     expect(card.querySelector('a')?.getAttribute('href')).toBe('/properties/p/stays/s1');
     expect(chips()[1]?.dataset.active).toBe('true');
     expect(chips()[0]?.dataset.active).toBe('false');
+  });
+
+  it('on desktop hangs the card under the pin at the stay\'s coordinates and centres the map there', () => {
+    render(<SearchResultsMapInner pins={[pin(1)]} activeHouseId={null} onHoverHouse={vi.fn<(id: string | null) => void>()} />);
+    act(() => {
+      chips()[0]?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    });
+
+    expect(maplibre.state.popups.at(-1)?.lngLat).toEqual([6.1, 45.9]);
+    expect(maplibre.state.popups.at(-1)?.offset).toEqual([0, 16]);
+    expect(maplibre.state.eased.at(-1)).toMatchObject({ center: [6.1, 45.9] });
+
+    act(() => {
+      screen.getByRole('button', { name: 'Close preview' }).click();
+    });
+    expect(maplibre.state.popups.at(-1)?.removed).toBe(true);
   });
 
   it('lets a modifier-click still open the stay in a new tab', () => {

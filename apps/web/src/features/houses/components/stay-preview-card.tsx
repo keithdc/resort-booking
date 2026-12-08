@@ -7,25 +7,27 @@
 'use client';
 
 import CloseIcon from '@mui/icons-material/Close';
-import { Box, Button, Drawer, IconButton, Paper, Typography, useMediaQuery } from '@mui/material';
+import { Box, Button, Drawer, IconButton, Paper, Typography } from '@mui/material';
 import NextLink from 'next/link';
 import { photoSrcSet } from '@/shared/utils/responsive';
 import type { MapPinStayView } from '../utils/map-pins';
 
 interface StayPreviewCardProps {
+  /** "sheet": a bottom sheet over the page (phones). "popup": a card the map positions at the stay (desktop). */
+  variant: 'sheet' | 'popup';
   stay: MapPinStayView;
   onClose: () => void;
   /** True while the pointer is over the card, so the matching list card stays lit (desktop). */
-  onHover: (hovering: boolean) => void;
+  onHover: ((hovering: boolean) => void) | undefined;
 }
 
 /**
  * What opens when a guest taps a stay's price pill on the map: photo, name, place, capacity, price
  * and a link to the stay. On a phone it slides up from the bottom as a sheet (a dialog, never
- * clipped by the map or the page); on desktop it is a card docked at the bottom left of the map.
+ * clipped by the map or the page); on desktop it is a card hanging under the pin, right at the stay's coordinates.
  */
-export function StayPreviewCard({ stay, onClose, onHover }: StayPreviewCardProps): React.JSX.Element {
-  const phone = useMediaQuery('(max-width: 899.95px)', { noSsr: true });
+export function StayPreviewCard({ variant, stay, onClose, onHover }: StayPreviewCardProps): React.JSX.Element {
+  const phone = variant === 'sheet';
 
   const photo = (height: number): React.JSX.Element =>
     stay.coverPhotoUrl !== null ? (
@@ -90,9 +92,13 @@ export function StayPreviewCard({ stay, onClose, onHover }: StayPreviewCardProps
       component="section"
       aria-label={`${stay.name} preview`}
       elevation={6}
-      onMouseEnter={(): void => onHover(true)}
-      onMouseLeave={(): void => onHover(false)}
-      sx={{ position: 'absolute', zIndex: 5, left: 12, bottom: 16, width: 300, overflow: 'hidden' }}
+      // The card sits on the map: clicks and drags on it must not reach the map underneath (that would close it).
+      onClick={(event): void => event.stopPropagation()}
+      onDoubleClick={(event): void => event.stopPropagation()}
+      onMouseDown={(event): void => event.stopPropagation()}
+      onMouseEnter={(): void => onHover?.(true)}
+      onMouseLeave={(): void => onHover?.(false)}
+      sx={{ position: 'relative', width: 300, overflow: 'hidden', cursor: 'default' }}
     >
       <Box component={NextLink} href={stay.href} sx={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
         {photo(160)}

@@ -6,10 +6,12 @@
 
 'use client';
 
+import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { installStyleFallback } from '@resort-booking/ui/map';
 import { LngLatBounds, Map, Marker, NavigationControl, Popup } from 'maplibre-gl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MAP_STYLE_URL } from '@/shared/map/map-config';
 import { ensureMapWorker } from '@/shared/map/maplibre-worker';
 import type { MapPinStayView, MapPinView } from '../utils/map-pins';
@@ -42,6 +44,10 @@ interface Palette {
 export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: SearchResultsMapInnerProps): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chipsByHouse = useRef<Record<string, HTMLAnchorElement>>({});
+  const mapRef = useRef<Map | null>(null);
+  // Where the desktop preview card is drawn: the element of a map marker at the stay's coordinates.
+  const [popupHost, setPopupHost] = useState<HTMLElement | null>(null);
+  const phone = useMediaQuery('(max-width: 899.95px)', { noSsr: true });
   const theme = useTheme();
   // The stay whose preview card is open (tapped on the map). Cleared when the results change.
   const [selectedHouseId, setSelectedHouseId] = useState<string | null>(null);
@@ -79,6 +85,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
       dragRotate: false,
       pitchWithRotate: false,
     });
+    mapRef.current = map;
     installStyleFallback(map);
     map.touchZoomRotate.disableRotation();
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
@@ -130,6 +137,7 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
         marker.remove();
       });
       chipsByHouse.current = {};
+      mapRef.current = null;
       map.remove();
     };
   }, [pins, palette]);
@@ -162,18 +170,49 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
     return (): void => window.removeEventListener('keydown', onKey);
   }, [selectedHouseId]);
 
-  const selectedStay = pins.flatMap((pin): MapPinStayView[] => pin.stays).find((stay): boolean => stay.houseId === selectedHouseId) ?? null;
+  const selectedPin = pins.find((pin): boolean => pin.stays.some((stay): boolean => stay.houseId === selectedHouseId)) ?? null;
+  const selectedStay = selectedPin?.stays.find((stay): boolean => stay.houseId === selectedHouseId) ?? null;
+
+  // Desktop: the card is a marker anchored just under the stay's pin (the same kind of marker the price
+  // pills use), so it floats on the coordinate and follows it as the map moves. The map slides so there is room.
+  const popupLng = selectedPin?.longitude;
+  const popupLat = selectedPin?.latitude;
+  useEffect((): (() => void) => {
+    const map = mapRef.current;
+    if (map === null || phone || popupLng === undefined || popupLat === undefined) {
+      return (): void => undefined;
+    }
+    const host = document.createElement('div');
+    host.style.zIndex = '10';
+    const marker = new Marker({ element: host, anchor: 'top', offset: [0, 16] }).setLngLat([popupLng, popupLat]).addTo(map);
+    map.easeTo({ center: [popupLng, popupLat], offset: [0, -90], duration: reducedMotion() ? 0 : 300 });
+    setPopupHost(host);
+    return (): void => {
+      marker.remove();
+      setPopupHost(null);
+    };
+  }, [popupLng, popupLat, phone]);
+
+  const closeCard = (): void => setSelectedHouseId(null);
 
   return (
     <>
       <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} aria-label="Map of available stays" />
-      {selectedStay !== null ? (
-        <StayPreviewCard
-          stay={selectedStay}
-          onClose={(): void => setSelectedHouseId(null)}
-          onHover={(hovering): void => onHoverHouse(hovering ? selectedStay.houseId : null)}
-        />
-      ) : null}
+      {selectedStay === null
+        ? null
+        : phone
+          ? <StayPreviewCard variant="sheet" stay={selectedStay} onClose={closeCard} onHover={undefined} />
+          : popupHost !== null
+            ? createPortal(
+                <StayPreviewCard
+                  variant="popup"
+                  stay={selectedStay}
+                  onClose={closeCard}
+                  onHover={(hovering): void => onHoverHouse(hovering ? selectedStay.houseId : null)}
+                />,
+                popupHost,
+              )
+            : null}
     </>
   );
 }
