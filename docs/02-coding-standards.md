@@ -119,7 +119,7 @@ Prisma/Stripe client types: wrap in our interfaces at the module boundary. Do no
 - Forms: labels, validation messages, disabled submit while in flight.
 - Destructive actions require a confirmation dialog.
 - Toast/snackbar for success and error on mutations.
-- Keyboard: dialogs trap focus; controls are Tab-reachable.
+- Keyboard: dialogs trap focus; controls are Tab-reachable. Full accessibility rules: `docs/21-accessibility.md`.
 - Responsive: desktop first, usable on tablet. Guest web must also work on mobile.
 
 ## Dark mode

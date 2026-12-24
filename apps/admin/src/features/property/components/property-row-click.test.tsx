@@ -43,7 +43,7 @@ describe('Guest extras tab: the row opens the editor', () => {
     const row = screen.getByRole('row', { name: /Baby mattress/ });
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
 
-    await userEvent.click(within(row).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(row).getByRole('button', { name: /^Delete/ }));
     expect(screen.queryByRole('dialog', { name: 'Edit extra' })).toBeNull();
     expect(await screen.findByRole('dialog', { name: 'Delete this extra?' })).toBeTruthy();
   });
@@ -74,7 +74,7 @@ describe('Guest extras tab: the row opens the editor', () => {
   it('requests: Delete does not open the editor', async () => {
     render(<PropertyRequestOptionsForm propertyId="p" initial={[OPTION]} />);
 
-    await userEvent.click(within(screen.getByRole('row', { name: /Extra pillows/ })).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(screen.getByRole('row', { name: /Extra pillows/ })).getByRole('button', { name: /^Delete/ }));
 
     expect(screen.queryByRole('dialog', { name: 'Edit request' })).toBeNull();
     expect(await screen.findByRole('dialog', { name: 'Delete this request option?' })).toBeTruthy();

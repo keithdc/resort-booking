@@ -35,7 +35,8 @@ export function createAppTheme(surface: AppSurface): Theme {
         main: '#3d6b8a',
       },
       warning: {
-        main: '#b8862a',
+        // Darkened from #b8862a (3.2:1): this one reads at 4.5:1 as text and behind white text (docs/21).
+        main: '#8f6516',
       },
       background: {
         default: isGuest ? '#f7f3ee' : '#f4f4f2',
@@ -53,6 +54,18 @@ export function createAppTheme(surface: AppSurface): Theme {
       h3: { fontWeight: 600, letterSpacing: '-0.02em' },
     },
     components: {
+      // Keyboard focus ring for links, buttons and custom controls (WCAG 2.4.7, 1.4.11). Two tones, a white halo
+      // inside a primary ring, so it shows on light and on dark surfaces. `:where` keeps it at the lowest
+      // specificity, so a component's own focus style still wins. Text fields keep MUI's own 2px focus border.
+      MuiCssBaseline: {
+        styleOverrides: (theme) => ({
+          ':where(a, button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [tabindex]):focus-visible': {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 2,
+            boxShadow: '0 0 0 2px #ffffff',
+          },
+        }),
+      },
       MuiButton: {
         defaultProps: {
           disableElevation: true,
@@ -69,6 +82,8 @@ export function createAppTheme(surface: AppSurface): Theme {
           root: {
             borderRadius: 8,
           },
+          // MUI's default border is about 1.7:1; form field edges need 3:1 (WCAG 1.4.11).
+          notchedOutline: { borderColor: '#878787' },
           // Browsers paint saved logins blue and only behind the text, which cuts off at the eye button. Keep the field's own colours.
           input: ({ theme }) => ({
             '&:-webkit-autofill, &:-webkit-autofill:hover, &:-webkit-autofill:focus, &:-webkit-autofill:active, &:autofill': {

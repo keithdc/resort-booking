@@ -10,6 +10,7 @@ import type { PhotoWrite } from '@resort-booking/shared-types';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { Box, Button, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { useState } from 'react';
 
 interface PhotoRankEditorProps {
   photos: PhotoWrite[];
@@ -20,14 +21,25 @@ interface PhotoRankEditorProps {
  * Ranked photo list. Index 0 is the cover; up/down persist as sort_order on save.
  */
 export function PhotoRankEditor({ photos, onChange }: PhotoRankEditorProps): React.JSX.Element {
+  // Announced politely so a screen reader user hears where a moved photo ended up.
+  const [announcement, setAnnouncement] = useState('');
+  const move = (index: number, direction: -1 | 1): void => {
+    onChange(movePhotoRank(photos, index, direction));
+    setAnnouncement(`Photo moved to position ${index + 1 + direction} of ${photos.length}.`);
+  };
   return (
-    <Stack spacing={2}>
+    <Stack spacing={2} component="section" aria-label="Photos">
       <Typography variant="body2" color="text.secondary">
         Rank 1 is the cover on search cards and the first image guests see. Use the arrows to change order.
       </Typography>
+      <Box role="status" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+        {announcement}
+      </Box>
       {photos.map((photo, index): React.JSX.Element => (
         <Box
           key={`photo-${index}`}
+          role="group"
+          aria-label={`Photo ${index + 1} of ${photos.length}${index === 0 ? ', cover' : ''}`}
           sx={{
             display: 'grid',
             alignItems: 'center',
@@ -82,28 +94,28 @@ export function PhotoRankEditor({ photos, onChange }: PhotoRankEditorProps): Rea
           </Box>
           <Stack spacing={0} alignItems="center" sx={{ gridArea: 'move' }}>
             <IconButton
-              aria-label="Move photo up"
+              aria-label={`Move photo ${index + 1} up`}
               size="small"
               disabled={index === 0}
               onClick={(): void => {
-                onChange(movePhotoRank(photos, index, -1));
+                move(index, -1);
               }}
             >
               <ArrowUpwardIcon fontSize="small" />
             </IconButton>
             <IconButton
-              aria-label="Move photo down"
+              aria-label={`Move photo ${index + 1} down`}
               size="small"
               disabled={index === photos.length - 1}
               onClick={(): void => {
-                onChange(movePhotoRank(photos, index, 1));
+                move(index, 1);
               }}
             >
               <ArrowDownwardIcon fontSize="small" />
             </IconButton>
           </Stack>
           <TextField
-            label="Photo URL"
+            label={`Photo ${index + 1} URL`}
             size="small"
             value={photo.url}
             sx={{ gridArea: 'url' }}
@@ -115,7 +127,7 @@ export function PhotoRankEditor({ photos, onChange }: PhotoRankEditorProps): Rea
             }}
           />
           <TextField
-            label="Caption"
+            label={`Photo ${index + 1} caption`}
             size="small"
             value={photo.altText}
             sx={{ gridArea: 'caption' }}
@@ -127,6 +139,7 @@ export function PhotoRankEditor({ photos, onChange }: PhotoRankEditorProps): Rea
             }}
           />
           <Button
+            aria-label={`Remove photo ${index + 1}`}
             sx={{ gridArea: 'remove', justifySelf: { xs: 'end', md: 'stretch' }, whiteSpace: 'nowrap' }}
             onClick={(): void => {
               onChange(photos.filter((_row, rowIndex): boolean => rowIndex !== index));

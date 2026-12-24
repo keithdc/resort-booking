@@ -39,11 +39,14 @@ export function SearchResultsView({ results, stay }: SearchResultsViewProps): Re
 
   return (
     <Box data-mobile-view={mobileView}>
+      <Typography variant="h2" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', m: '-1px', p: 0, border: 0 }}>
+        {results.length} {results.length === 1 ? 'stay' : 'stays'} available
+      </Typography>
       {hasMap ? (
         // Phones: a floating pill (thumb reach, clear of the home bar) flips between the list and the map.
         <Button
           variant="contained"
-          startIcon={mobileView === 'list' ? <MapOutlinedIcon /> : <FormatListBulletedIcon />}
+          startIcon={mobileView === 'list' ? <MapOutlinedIcon aria-hidden /> : <FormatListBulletedIcon aria-hidden />}
           sx={{
             display: { xs: 'inline-flex', md: 'none' },
             position: 'fixed',

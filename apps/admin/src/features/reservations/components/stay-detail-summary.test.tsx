@@ -53,7 +53,7 @@ describe('StayDetailDialog layout', () => {
     open();
 
     for (const title of ['Guest', 'Booking', 'Payment', 'Requests and note']) {
-      expect(screen.getByText(title, { selector: 'h6' })).toBeTruthy();
+      expect(screen.getByText(title, { selector: 'h3' })).toBeTruthy();
     }
   });
 

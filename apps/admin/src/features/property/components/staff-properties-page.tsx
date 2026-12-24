@@ -62,7 +62,7 @@ export async function StaffPropertiesPage(): Promise<React.JSX.Element> {
                 ) : null}
                 <CardContent>
                   <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                    <Typography variant="h6">{property.name}</Typography>
+                    <Typography variant="h6" component="h2">{property.name}</Typography>
                     <Chip
                       size="small"
                       icon={property.published ? <VisibilityOutlinedIcon /> : <VisibilityOffOutlinedIcon />}

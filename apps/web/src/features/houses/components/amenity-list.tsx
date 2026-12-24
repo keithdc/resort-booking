@@ -24,7 +24,7 @@ interface AmenityRowProps {
 
 function AmenityRow({ amenity }: AmenityRowProps): React.JSX.Element {
   return (
-    <Box>
+    <Box component="li" sx={{ listStyle: 'none' }}>
       <Typography>{amenity.name}</Typography>
       {amenity.details !== '' ? (
         <Typography variant="body2" color="text.secondary">
@@ -47,10 +47,15 @@ export function AmenityList({ amenities }: AmenityListProps): React.JSX.Element 
       <Typography variant="h6" component="h2" gutterBottom>
         Included
       </Typography>
-      <Stack spacing={1}>
+      <Stack component="ul" spacing={1} aria-label="Included" sx={{ m: 0, p: 0 }}>
         {amenities.map((amenity, index): React.JSX.Element => (
-          <Box key={amenity.id} sx={index >= PHONE_PREVIEW_COUNT ? { display: { xs: 'none', md: 'block' } } : undefined}>
-            <AmenityRow amenity={amenity} />
+          <Box key={amenity.id} component="li" sx={{ listStyle: 'none', ...(index >= PHONE_PREVIEW_COUNT ? { display: { xs: 'none', md: 'block' } } : {}) }}>
+            <Typography>{amenity.name}</Typography>
+            {amenity.details !== '' ? (
+              <Typography variant="body2" color="text.secondary">
+                {amenity.details}
+              </Typography>
+            ) : null}
           </Box>
         ))}
       </Stack>
@@ -60,6 +65,7 @@ export function AmenityList({ amenities }: AmenityListProps): React.JSX.Element 
             variant="outlined"
             fullWidth
             onClick={(): void => setOpen(true)}
+            aria-haspopup="dialog"
             sx={{ display: { xs: 'flex', md: 'none' }, mt: 2, minHeight: 48 }}
           >
             {`Show all ${String(amenities.length)} included`}
@@ -68,7 +74,7 @@ export function AmenityList({ amenities }: AmenityListProps): React.JSX.Element 
             anchor="bottom"
             open={open}
             onClose={(): void => setOpen(false)}
-            slotProps={{ paper: { sx: { maxHeight: '85vh', borderTopLeftRadius: 16, borderTopRightRadius: 16 } } }}
+            slotProps={{ paper: { role: 'dialog', 'aria-modal': true, 'aria-label': 'Everything included', sx: { maxHeight: '85vh', borderTopLeftRadius: 16, borderTopRightRadius: 16 } } }}
           >
             <Box sx={{ p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))' }}>
               <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
@@ -76,10 +82,10 @@ export function AmenityList({ amenities }: AmenityListProps): React.JSX.Element 
                   Included
                 </Typography>
                 <IconButton aria-label="Close" onClick={(): void => setOpen(false)} sx={{ width: 44, height: 44 }}>
-                  <CloseIcon />
+                  <CloseIcon aria-hidden />
                 </IconButton>
               </Stack>
-              <Stack spacing={1.5}>
+              <Stack component="ul" spacing={1.5} aria-label="Everything included" sx={{ m: 0, p: 0 }}>
                 {amenities.map((amenity): React.JSX.Element => (
                   <AmenityRow key={amenity.id} amenity={amenity} />
                 ))}

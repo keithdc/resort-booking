@@ -56,11 +56,11 @@ export function HouseListingCard({
               sizes="(max-width: 599px) 100vw, (max-width: 899px) 50vw, 600px"
               loading="lazy"
               decoding="async"
-              alt={house.name}
+              alt=""
               sx={{ objectFit: 'cover' }}
             />
           ) : (
-            <Box sx={{ height: 160, bgcolor: 'action.hover' }} />
+            <Box aria-hidden sx={{ height: 160, bgcolor: 'action.hover' }} />
           )}
           <ImageScrim />
           <Box sx={{ position: 'absolute', left: 16, right: 16, bottom: 16, color: 'common.white' }}>

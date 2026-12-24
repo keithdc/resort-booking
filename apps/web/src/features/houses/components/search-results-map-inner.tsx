@@ -10,7 +10,7 @@ import { useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { installStyleFallback } from '@resort-booking/ui/map';
 import { LngLatBounds, Map, Marker, NavigationControl, Popup } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MAP_STYLE_URL } from '@/shared/map/map-config';
 import { ensureMapWorker } from '@/shared/map/maplibre-worker';
@@ -156,6 +156,14 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
     }
   }, [activeHouseId, selectedHouseId, pins, accent, onAccent, paper, ink, border]);
 
+  // Closing the card (button, Escape) puts focus back on the chip that opened it.
+  const closeCard = useCallback((): void => {
+    if (selectedHouseId !== null) {
+      chipsByHouse.current[selectedHouseId]?.focus();
+    }
+    setSelectedHouseId(null);
+  }, [selectedHouseId]);
+
   // Escape closes the preview card.
   useEffect((): (() => void) => {
     if (selectedHouseId === null) {
@@ -163,12 +171,12 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
     }
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        setSelectedHouseId(null);
+        closeCard();
       }
     };
     window.addEventListener('keydown', onKey);
     return (): void => window.removeEventListener('keydown', onKey);
-  }, [selectedHouseId]);
+  }, [selectedHouseId, closeCard]);
 
   const selectedPin = pins.find((pin): boolean => pin.stays.some((stay): boolean => stay.houseId === selectedHouseId)) ?? null;
   const selectedStay = selectedPin?.stays.find((stay): boolean => stay.houseId === selectedHouseId) ?? null;
@@ -193,11 +201,9 @@ export function SearchResultsMapInner({ pins, activeHouseId, onHoverHouse }: Sea
     };
   }, [popupLng, popupLat, phone]);
 
-  const closeCard = (): void => setSelectedHouseId(null);
-
   return (
     <>
-      <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} aria-label="Map of available stays" />
+      <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} role="region" aria-label="Map of available stays. The same stays are listed beside it." />
       {selectedStay === null
         ? null
         : phone
@@ -255,6 +261,8 @@ function stayChip(
 function moreChip(count: number, palette: Palette): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.setAttribute('aria-label', `Show ${String(count)} more stays at this place`);
   button.textContent = `+${String(count)} more`;
   Object.assign(button.style, chipStyle(palette), { justifyContent: 'center', font: 'inherit', fontWeight: '600', fontSize: touchSized() ? '14px' : '13px' });
   return button;

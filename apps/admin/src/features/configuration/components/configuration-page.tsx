@@ -70,7 +70,7 @@ export function ConfigurationPage(): React.JSX.Element {
       {error !== null ? <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert> : null}
       {staff === null ? (
         error === null ? (
-          <Stack spacing={3} aria-busy="true" aria-label="Loading account">
+          <Stack spacing={3} aria-busy="true" role="status" aria-label="Loading account">
             <Skeleton variant="rounded" height={120} />
             <Skeleton variant="rounded" height={260} />
           </Stack>

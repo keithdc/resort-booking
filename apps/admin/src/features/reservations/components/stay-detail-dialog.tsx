@@ -406,7 +406,7 @@ export function StayDetailDialog({ stay, onClose, onUpdated, onChanged }: StayDe
         {stay !== null ? ` The whole total of ${formatCents(stay.totalCents, stay.currencyCode)} will count as paid.` : ''}
       </ConfirmDialog>
       <Snackbar open={notice !== null} autoHideDuration={6000} onClose={(): void => setNotice(null)}>
-        <Alert severity="success" onClose={(): void => setNotice(null)}>
+        <Alert severity="success" role="status" onClose={(): void => setNotice(null)}>
           {notice}
         </Alert>
       </Snackbar>

@@ -22,6 +22,9 @@ interface ManageBookingPageProps {
   initialReference?: string;
 }
 
+/** Id of the lookup error message, so the fields can point at it (WCAG 3.3.1). */
+const LOOKUP_ERROR_ID = 'manage-lookup-error';
+
 /**
  * Manage a booking without an account: enter the reference and email you booked with, see the
  * booking and what cancelling would refund, then cancel in two deliberate steps.
@@ -65,7 +68,7 @@ export function ManageBookingPage({ initialReference = '' }: ManageBookingPagePr
             Enter the booking reference from your confirmation (it looks like BK-1A2B3C4D5E) and the email you booked with.
           </Typography>
           {state.error !== null ? (
-            <Alert ref={errorRef} severity="error" role="alert" sx={{ scrollMarginTop: 96 }}>
+            <Alert ref={errorRef} id={LOOKUP_ERROR_ID} severity="error" role="alert" sx={{ scrollMarginTop: 96 }}>
               {state.error}
             </Alert>
           ) : null}
@@ -75,7 +78,15 @@ export function ManageBookingPage({ initialReference = '' }: ManageBookingPagePr
             required
             onChange={(event): void => setReference(event.target.value)}
             slotProps={{
-              htmlInput: { autoCapitalize: 'characters', autoComplete: 'off', autoCorrect: 'off', spellCheck: false, enterKeyHint: 'next' },
+              htmlInput: {
+                autoCapitalize: 'characters',
+                autoComplete: 'off',
+                autoCorrect: 'off',
+                spellCheck: false,
+                enterKeyHint: 'next',
+                // A failed lookup says "no booking matches": it concerns both fields, so the field points at the message.
+                ...(state.error !== null ? { 'aria-describedby': LOOKUP_ERROR_ID, 'aria-invalid': true } : {}),
+              },
             }}
           />
           <EmailField label="Email" required value={email} onChange={setEmail} />
@@ -149,12 +160,17 @@ function BookingView({
 }: BookingViewProps): React.JSX.Element {
   const cancelled = booking.status === 'cancelled';
   const [changing, setChanging] = useState(false);
+  // The look-up form is replaced by the booking: move focus to its heading so the change is not lost.
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect((): void => {
+    headingRef.current?.focus();
+  }, [booking.reference]);
   return (
-    <Stack spacing={2} aria-label="Your booking">
+    <Stack spacing={2} role="region" aria-label="Your booking">
       {error !== null ? <Alert severity="error">{error}</Alert> : null}
       {changeNotice !== null ? <ChangedNotice notice={changeNotice} newReference={booking.reference} /> : null}
       <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
-        <Typography variant="h5" component="h2" sx={{ overflowWrap: 'anywhere' }}>
+        <Typography ref={headingRef} tabIndex={-1} variant="h5" component="h2" sx={{ overflowWrap: 'anywhere', outline: 'none' }}>
           {booking.reference}
         </Typography>
         <Chip size="small" color={cancelled ? 'default' : 'success'} label={cancelled ? 'Cancelled' : 'Confirmed'} />

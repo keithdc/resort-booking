@@ -4,7 +4,10 @@
  * @dependencies ForgotPasswordPage
  */
 
+import type { Metadata } from 'next';
 import { ForgotPasswordPage } from '@/features/identity/components/forgot-password-page';
+
+export const metadata: Metadata = { title: 'Forgot password' };
 
 export const dynamic = 'force-dynamic';
 

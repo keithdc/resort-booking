@@ -74,7 +74,7 @@ export function PropertyGuestExtrasPanel({
       {error !== null ? <Alert severity="error">{error}</Alert> : null}
       <Card>
         <CardContent>
-          <Typography variant="h6" gutterBottom>
+          <Typography variant="h6" component="h2" gutterBottom>
             Special requests
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 2 }}>

@@ -90,7 +90,7 @@ export function TwoFactorSection(): React.JSX.Element {
   };
 
   return (
-    <Stack spacing={2} aria-label="Two-step verification">
+    <Stack spacing={2} role="group" aria-label="Two-step verification">
       <Stack direction="row" spacing={1.5} alignItems="center">
         <Typography variant="h6" component="h3">
           Two-step verification
@@ -100,7 +100,7 @@ export function TwoFactorSection(): React.JSX.Element {
         ) : null}
       </Stack>
       {error !== null ? <Alert severity="error">{error}</Alert> : null}
-      {status === null && error === null ? <Skeleton variant="rounded" height={56} aria-label="Loading two-step verification" /> : null}
+      {status === null && error === null ? <Skeleton variant="rounded" height={56} role="status" aria-label="Loading two-step verification" /> : null}
 
       {codes !== null ? (
         <RecoveryCodesPanel
@@ -130,7 +130,7 @@ export function TwoFactorSection(): React.JSX.Element {
             {status.enabledAt === null ? 'On.' : `On since ${formatDate(status.enabledAt)}.`} Signing in asks for a code from your authenticator
             app after your password.
           </Typography>
-          <Typography variant="body2" color={status.recoveryCodesRemaining <= LOW_RECOVERY_CODES ? 'warning.main' : 'text.secondary'}>
+          <Typography variant="body2" color={status.recoveryCodesRemaining <= LOW_RECOVERY_CODES ? 'warning.dark' : 'text.secondary'}>
             {status.recoveryCodesRemaining === 1 ? '1 recovery code left' : `${String(status.recoveryCodesRemaining)} recovery codes left`}
             {status.recoveryCodesRemaining <= LOW_RECOVERY_CODES ? '. Get new ones before you run out.' : '.'}
           </Typography>

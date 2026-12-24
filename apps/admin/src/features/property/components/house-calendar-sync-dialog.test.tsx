@@ -177,7 +177,7 @@ describe('HouseCalendarSyncDialog', () => {
       renderDialog();
       await screen.findByRole('list', { name: 'Calendar links' });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Check now' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Check now/ }));
 
       expect(api.checkCalendarLink).toHaveBeenCalledWith('l1');
       expect(await screen.findByText(/Found 3 busy ranges: 0 new, 1 changed, 1 freed\. 2 busy ranges clash with bookings made here: check them\./)).toBeTruthy();
@@ -188,7 +188,7 @@ describe('HouseCalendarSyncDialog', () => {
       renderDialog();
       await screen.findByRole('list', { name: 'Calendar links' });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Remove/ }));
       expect(api.removeCalendarLink).not.toHaveBeenCalled();
       const confirm = await screen.findByRole('dialog', { name: 'Remove the Airbnb link?' });
       expect(confirm.textContent).toContain('free again straight away');
@@ -203,7 +203,7 @@ describe('HouseCalendarSyncDialog', () => {
       renderDialog();
       await screen.findByRole('list', { name: 'Calendar links' });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Pause/ }));
       expect(api.pauseCalendarLink).not.toHaveBeenCalled();
       const confirm = await screen.findByRole('dialog', { name: 'Pause the Airbnb link?' });
       expect(confirm.textContent).toContain('free again straight away');
@@ -222,9 +222,9 @@ describe('HouseCalendarSyncDialog', () => {
 
       expect(screen.getByText('Paused')).toBeTruthy();
       expect(screen.getByText('Not being read. Its nights are free for bookings here.')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
-      await userEvent.click(screen.getByRole('button', { name: 'Resume' }));
+      expect(screen.queryByRole('button', { name: /^Check now/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Pause/ })).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: /^Resume/ }));
 
       await waitFor(() => expect(api.resumeCalendarLink).toHaveBeenCalledWith('l1'));
       expect(await screen.findByText(/Resumed\. Found 14 busy ranges/)).toBeTruthy();
@@ -233,7 +233,7 @@ describe('HouseCalendarSyncDialog', () => {
     it('does nothing when the removal is cancelled', async () => {
       renderDialog();
       await screen.findByRole('list', { name: 'Calendar links' });
-      await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Remove/ }));
       await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove the Airbnb link?' })).getByRole('button', { name: 'Cancel' }));
       expect(api.removeCalendarLink).not.toHaveBeenCalled();
     });
@@ -242,7 +242,7 @@ describe('HouseCalendarSyncDialog', () => {
       api.checkCalendarLink.mockRejectedValue(new ApiRequestError('This calendar was read a moment ago. Wait a few seconds and try again.', 429, { code: 'CALENDAR_CHECK_TOO_SOON' }));
       renderDialog();
       await screen.findByRole('list', { name: 'Calendar links' });
-      await userEvent.click(screen.getByRole('button', { name: 'Check now' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Check now/ }));
       expect(await screen.findByText(/read a moment ago/)).toBeTruthy();
     });
   });
@@ -297,9 +297,9 @@ describe('HouseCalendarSyncDialog', () => {
       expect(await screen.findByText('You can see how the sync is doing. Only an admin can change it.')).toBeTruthy();
       expect(await screen.findByRole('list', { name: 'Calendar links' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Add and check' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Check now/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Pause/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
       expect(screen.queryByLabelText('Our calendar link')).toBeNull();
       expect(screen.queryByText('Send our bookings to other sites')).toBeNull();
     });

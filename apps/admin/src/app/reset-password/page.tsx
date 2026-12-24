@@ -4,7 +4,10 @@
  * @dependencies ResetPasswordPage
  */
 
+import type { Metadata } from 'next';
 import { ResetPasswordPage } from '@/features/identity/components/reset-password-page';
+
+export const metadata: Metadata = { title: 'Reset password' };
 
 export const dynamic = 'force-dynamic';
 

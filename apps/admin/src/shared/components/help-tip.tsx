@@ -27,7 +27,7 @@ export function HelpTip({ label, children }: HelpTipProps): React.JSX.Element {
         size="small"
         aria-label={label}
         onClick={(event): void => event.stopPropagation()}
-        sx={{ ml: 0.5, p: 0.25, color: 'text.secondary', verticalAlign: 'middle' }}
+        sx={{ ml: 0.5, p: 0.25, minWidth: 24, minHeight: 24, color: 'text.secondary', verticalAlign: 'middle' }}
       >
         <HelpOutlineIcon fontSize="inherit" />
       </IconButton>

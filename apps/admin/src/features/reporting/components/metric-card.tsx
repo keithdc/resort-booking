@@ -66,7 +66,7 @@ export function MetricCard({ card }: MetricCardProps): React.JSX.Element {
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
         {card.explanation}
       </Typography>
-      <Box sx={{ color: CHANGE_COLOR[change.direction] }} aria-label={`Compared with the period before: ${change.long}`}>
+      <Box sx={{ color: CHANGE_COLOR[change.direction] }}>
         <Typography variant="body2" component="span" sx={{ fontWeight: 700, mr: 1 }}>
           {change.short}
         </Typography>

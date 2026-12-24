@@ -4,8 +4,11 @@
  * @dependencies PropertyWorkspacePage, AdminOnly
  */
 
+import type { Metadata } from 'next';
 import { PropertyWorkspacePage } from '@/features/property';
 import { AdminOnly } from '@/shared/components/admin-only';
+
+export const metadata: Metadata = { title: 'Property setup' };
 
 export const dynamic = 'force-dynamic';
 

@@ -8,6 +8,7 @@
 
 import type { GuestBooking, RefundSummary } from '@resort-booking/shared-types';
 import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
+import { useEffect, useRef } from 'react';
 import { StayDateField } from '@/shared/components/stay-date-field';
 import { todayIsoDate } from '@/shared/utils/today-iso';
 import { useChangeDates } from '../hooks/use-change-dates';
@@ -30,10 +31,15 @@ interface ChangeDatesPanelProps {
 export function ChangeDatesPanel({ booking, credentials, onChanged, onClose }: ChangeDatesPanelProps): React.JSX.Element {
   const state = useChangeDates({ credentials, booking, onChanged });
   const { quote } = state;
+  // The panel replaces a button: move focus to its heading so a keyboard or screen reader user lands in it.
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect((): void => {
+    headingRef.current?.focus();
+  }, []);
 
   return (
-    <Stack spacing={2} aria-label="Change your dates">
-      <Typography variant="h6" component="h3">
+    <Stack spacing={2} role="group" aria-label="Change your dates">
+      <Typography ref={headingRef} tabIndex={-1} variant="h6" component="h3" sx={{ outline: 'none' }}>
         Change your dates
       </Typography>
       {state.error !== null ? <Alert severity="error">{state.error}</Alert> : null}

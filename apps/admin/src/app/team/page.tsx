@@ -4,8 +4,11 @@
  * @dependencies TeamPage, AdminOnly
  */
 
+import type { Metadata } from 'next';
 import { TeamPage } from '@/features/team';
 import { AdminOnly } from '@/shared/components/admin-only';
+
+export const metadata: Metadata = { title: 'Team' };
 
 export const dynamic = 'force-dynamic';
 

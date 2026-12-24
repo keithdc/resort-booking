@@ -21,7 +21,7 @@ interface QuoteBreakdownProps {
 export function QuoteBreakdown({ quote }: QuoteBreakdownProps): React.JSX.Element {
   const seasonal = quote.lines.length > 1 || quote.lines.some((line) => line.label !== STANDARD_RATE_LABEL);
   return (
-    <Stack spacing={0.5} aria-label="Price breakdown">
+    <Stack spacing={0.5} role="group" aria-label="Price breakdown">
       {quote.lines.map((line): React.JSX.Element => (
         <Stack key={`${line.label}-${String(line.nightlyRateCents)}`} direction="row" justifyContent="space-between" spacing={2}>
           <Typography variant="body2" color="text.secondary" sx={{ minWidth: 0 }}>

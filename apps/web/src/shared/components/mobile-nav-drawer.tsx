@@ -25,7 +25,7 @@ export function MobileNavDrawer(): React.JSX.Element {
   const close = (): void => setOpen(false);
   return (
     <Box sx={{ display: { xs: 'block', sm: 'none' } }}>
-      <IconButton aria-label="Open menu" aria-haspopup="dialog" edge="end" onClick={(): void => setOpen(true)}>
+      <IconButton aria-label="Open menu" aria-haspopup="dialog" aria-expanded={open} edge="end" onClick={(): void => setOpen(true)}>
         <MenuIcon />
       </IconButton>
       <Drawer
@@ -34,6 +34,8 @@ export function MobileNavDrawer(): React.JSX.Element {
         onClose={close}
         slotProps={{
           paper: {
+            role: 'dialog',
+            'aria-label': 'Menu',
             sx: {
               width: 'min(320px, 85vw)',
               pt: 'env(safe-area-inset-top)',
@@ -52,7 +54,7 @@ export function MobileNavDrawer(): React.JSX.Element {
               <CloseIcon />
             </IconButton>
           </Box>
-          <List disablePadding>
+          <List component="div" disablePadding>
             <ListItemButton component={NextLink} href="/properties" onClick={close} sx={{ minHeight: 52 }}>
               <ListItemIcon sx={{ minWidth: 40 }}>
                 <HolidayVillageOutlinedIcon />

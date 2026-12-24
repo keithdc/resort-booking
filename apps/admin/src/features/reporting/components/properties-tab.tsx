@@ -107,7 +107,11 @@ export function PropertiesTab({ report, onOpenDetail }: PropertiesTabProps): Rea
         <Table size="small" aria-label="Properties and stays">
           <TableHead>
             <TableRow>
-              <TableCell sx={{ width: 48 }} />
+              <TableCell sx={{ width: 48 }}>
+                <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+                  Show or hide stays
+                </Box>
+              </TableCell>
               <TableCell sortDirection={sortKey === 'name' ? direction : false}>
                 <TableSortLabel active={sortKey === 'name'} direction={sortKey === 'name' ? direction : 'asc'} onClick={(): void => sortBy('name')}>
                   Property / stay

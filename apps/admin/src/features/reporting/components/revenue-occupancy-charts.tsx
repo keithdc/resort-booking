@@ -103,6 +103,7 @@ export function RevenueOccupancyCharts({ buckets, currencyCode, onSelect }: Reve
         />
         <Box
           sx={{
+            // No inline `outline: none` on the columns: an inline style would beat this rule and hide the ring.
             '& g[role="button"]:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, borderRadius: 4 },
           }}
         >
@@ -167,7 +168,7 @@ export function RevenueOccupancyCharts({ buckets, currencyCode, onSelect }: Reve
                   role="button"
                   tabIndex={0}
                   aria-label={`${bucket?.title ?? ''}: revenue ${formatCents(bucket?.revenueCents ?? 0, currencyCode)}, occupancy ${String(bucket?.occupancyPercent ?? 0)}%. Open the bookings.`}
-                  style={{ cursor: 'pointer', outline: 'none' }}
+                  style={{ cursor: 'pointer' }}
                   {...slotEvents(index)}
                   onFocus={(): void => setHover(index)}
                   onBlur={(): void => setHover(null)}

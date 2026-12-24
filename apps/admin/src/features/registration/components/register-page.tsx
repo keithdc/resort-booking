@@ -63,7 +63,7 @@ export function RegisterPage(): React.JSX.Element {
   if (status === 'loading') {
     return (
       <AuthLayout icon={<PersonAddAlt1OutlinedIcon color="primary" />} title="Create an account">
-        <Stack spacing={2} aria-busy="true" aria-label="Checking registration">
+        <Stack spacing={2} role="status" aria-busy="true" aria-label="Checking registration">
           <Skeleton variant="rounded" height={56} />
           <Skeleton variant="rounded" height={56} />
           <Skeleton variant="rounded" height={56} />

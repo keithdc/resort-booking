@@ -54,7 +54,7 @@ export function EmptyState({ icon, title, hint, action }: EmptyStateProps): Reac
       >
         {icon}
       </Box>
-      <Typography variant="subtitle1">{title}</Typography>
+      <Typography variant="subtitle1" component="p">{title}</Typography>
       {hint !== undefined ? (
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>
           {hint}

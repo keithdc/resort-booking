@@ -398,7 +398,7 @@ export function CheckoutForm({
         ) : (
           <>
             <QuoteBreakdown quote={quote} />
-            <Typography color="text.secondary">
+            <Typography color="text.secondary" role="status">
               {quote.available ? 'These dates are free.' : 'These dates are not available.'}
             </Typography>
           </>
@@ -569,8 +569,8 @@ export function CheckoutForm({
         />
         {requestOptions.length > 0 ? (
           <FormControl>
-            <FormLabel>Other requests</FormLabel>
-            <FormGroup>
+            <FormLabel id="other-requests-label">Other requests</FormLabel>
+            <FormGroup role="group" aria-labelledby="other-requests-label">
               {requestOptions.map((option): React.JSX.Element => (
                 <FormControlLabel
                   key={option.id}
@@ -624,8 +624,9 @@ export function CheckoutForm({
         ) : null}
         <ExtraServicesHighlight extras={extras} />
         <FormControl>
-          <FormLabel>Pay</FormLabel>
+          <FormLabel id="payment-method-label">Pay</FormLabel>
           <RadioGroup
+            aria-labelledby="payment-method-label"
             value={fields.paymentMethod}
             onChange={(event): void => {
               const value = event.target.value;

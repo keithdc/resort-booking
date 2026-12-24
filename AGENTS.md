@@ -22,6 +22,7 @@ You are working on a **direct-booking** monorepo (Airbnb replacement), not a CRM
 16. `docs/18-dev-database-roles-explained.md` — what the three dev database logins are for, and how to switch to them or back
 17. `docs/19-owner-handover.md` — what is not built yet and what the owner must decide
 18. `docs/20-staging-deploy.md` — Dockerfiles, demo mode (mock payments), settings, release steps
+19. `docs/21-accessibility.md` — WCAG 2.2 AA rules, lint enforcement, manual keyboard and screen reader check
 
 ## Non-negotiables
 

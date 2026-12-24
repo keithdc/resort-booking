@@ -165,6 +165,7 @@ export function PropertyMapInner({
     <div
       ref={containerRef}
       style={{ position: 'absolute', inset: 0, height: '100%', width: '100%' }}
+      role="group"
       aria-label={label}
     />
   );

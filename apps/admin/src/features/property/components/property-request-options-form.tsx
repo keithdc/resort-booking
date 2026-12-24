@@ -9,6 +9,7 @@
 import type { HouseRequestOption, HouseRequestOptionWrite } from '@resort-booking/shared-types';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -121,16 +122,16 @@ export function PropertyRequestOptionsForm({
         Extra pillows, a spare mattress, a travel cot — guests tick these at checkout. They are not charged
         here. Turn an item off if you do not want it offered.
       </Typography>
-      {error !== null ? <Alert severity="error">{error}</Alert> : null}
+      {error !== null && !open ? <Alert severity="error">{error}</Alert> : null}
       {options.length === 0 ? <Typography>No request options yet.</Typography> : null}
       {options.length > 0 ? (
         <TableContainer sx={stickyFirstColumn}>
-<Table size="small">
+<Table size="small" aria-label="Request options">
           <TableHead>
             <TableRow>
               <TableCell>Name</TableCell>
               <TableCell>Published</TableCell>
-              <TableCell />
+              <TableCell><Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>Actions</Box></TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -156,7 +157,7 @@ export function PropertyRequestOptionsForm({
                   </TableCell>
                   <TableCell>{option.published ? 'Yes' : 'No'}</TableCell>
                   <TableCell align="right" onClick={(event): void => event.stopPropagation()}>
-                    <Button size="small" color="error" onClick={(): void => setConfirmId(option.id)}>
+                    <Button size="small" color="error" aria-label={`Delete, ${option.name}`} onClick={(): void => setConfirmId(option.id)}>
                       Delete
                     </Button>
                   </TableCell>

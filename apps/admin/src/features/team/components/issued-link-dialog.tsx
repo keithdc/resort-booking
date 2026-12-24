@@ -91,6 +91,9 @@ export function IssuedLinkDialog({ issued, title, recipient, onClose }: IssuedLi
             {copied ? 'Copied' : 'Copy link'}
           </Button>
         </Stack>
+        <span role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+          {copied ? 'Link copied' : ''}
+        </span>
         {copyFailed ? (
           <Alert severity="info" sx={{ mt: 2 }}>
             Your browser blocked copying. Select the link above and copy it by hand.
