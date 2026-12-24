@@ -161,7 +161,8 @@ describe('SearchResultsMapInner', () => {
 
     const [first] = chips();
     expect(first?.textContent).toBe('Stay 0100,00 €');
-    expect(first?.getAttribute('aria-label')).toBe('Stay 0, 100,00 €');
+    // Named by its own text (name, then price), so what a screen reader says is what is shown.
+    expect(first?.hasAttribute('aria-label')).toBe(false);
     expect(first?.getAttribute('href')).toBe('/properties/p/stays/s0');
     expect(first?.style.borderRadius).toBe('999px');
     expect(first?.style.fontWeight).toBe('700');

@@ -62,7 +62,7 @@ describe('createAppTheme', () => {
   it('leaves the guest theme exactly as it was', () => {
     const theme = createAppTheme('guest');
     expect(theme.palette.primary.main).toBe('#1b3a4b');
-    expect(theme.palette.secondary.main).toBe('#9a5b3c');
+    expect(theme.palette.secondary.main).toBe('#8a4f33');
     expect(theme.palette.background.default).toBe('#f7f3ee');
     expect(theme.palette.background.paper).toBe('#fffdf9');
     expect(theme.components?.MuiChip).toBeUndefined();

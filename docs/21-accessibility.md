@@ -22,6 +22,8 @@ Target: **WCAG 2.2 level AA** for both apps. The guest site matters most: it tak
 
 ## 3. Manual check (before a release, and for any new page or dialog)
 
+0. Run `npm run a11y:browser` first (section 4). It clears the mechanical problems so the manual pass can spend its time on what only a person can judge.
+
 1. **Keyboard only** (unplug the mouse): search a stay, open it, reserve, fill checkout, pay (mock), open the manage-booking link, cancel. Admin: sign in, open the calendar and a booking, create a booking, cancel. Nothing is unreachable, nothing traps focus, the focus ring is always visible.
 2. **Screen reader** (VoiceOver on macOS: Cmd+F5; NVDA on Windows): the same flows. Fields are announced with their labels, errors are read out, dialogs announce their title, the map's stays are reachable as a list.
 3. **Zoom** to 200% and a 320px-wide window: nothing is cut off or overlaps.
@@ -34,11 +36,14 @@ Record gaps you cannot fix right away in `docs/17-pending-work.md`.
 
 Done: skip links, full jsx-a11y lint, a two-tone keyboard focus ring (`create-app-theme.ts`), guest-theme contrast test (`guest-theme-contrast.test.ts`), field borders at 3:1, heading order, labelled dialogs/regions/groups, live regions for loading and async results, announced photo order and gallery position, admin chart text alternative and keyboard columns, keyboard-reachable refund rows, reduced motion in both apps, a title on every admin page (template in `apps/admin/src/app/layout.tsx`), booked days announced as "booked" in the date picker, the home page photo strip has a Pause button and stops for reduced motion, manage-booking lookup errors are linked to the fields.
 
+**Real-browser check (2026-12-24).** axe-core was run in Chrome, with colour contrast on, against the running apps (guest home, properties, property, stay, search, manage, 404, checkout, admin sign-in and forgot-password) at 1280px and 375px, plus the opened states (map preview card on desktop and phone, mobile menu, date picker, photo gallery, failed manage lookup). It found, and we fixed: a list wrapped in divs on the property page, a chip colour at 4.4:1, a map pill name that differed from its visible text, and **no visible keyboard focus on MUI buttons** (MUI's `outline: 0` beat the global ring; fixed in the theme's `MuiButtonBase`). Afterwards: no axe violations on those pages and a visible focus indicator on every Tab stop tested. Admin pages behind sign-in were not reached. Unit tests under jsdom missed all four, so repeat this after larger UI changes: it is now a script, `npm run a11y:browser` (`scripts/a11y-browser-check.mjs`). Start the API with seed data, then build and start both apps (`npm run build`, then `npm run start -w @resort-booking/web` and `-w @resort-booking/admin`), and run it with `WEB_URL`, `ADMIN_URL` and `API_URL` set to their addresses. It needs Google Chrome (or `CHROME_PATH`), prints PASS/FAIL per check and exits 1 on any failure.
+
 **Automated checks.** `apps/web/src/test/a11y.test.tsx` and `apps/admin/src/test/a11y.test.tsx` run axe-core (WCAG 2.x A/AA rules) on the search bar, header, stay preview card, manage-booking page (form, error, found booking), admin sign-in, forgot-password and the report chart. Add the page or dialog you build to one of them (`a11yViolations(container)` must return `[]`). axe in jsdom cannot judge colour contrast or layout, which is why contrast is tested on the theme colours.
 
 Open (do these next, or record in `docs/17`):
 
-- **axe coverage** is the pieces above, not yet checkout, the stay page, the calendar or the property forms. Those render heavy data; add them as they are touched.
+- **Admin pages behind sign-in** (calendar, reservations, properties, team, refunds, reports) have not been run in a real browser. Do that with a staff login.
+- **axe unit tests** cover only the pieces listed above; the real-browser run above covers the guest pages.
 - **Map pin (admin).** Set by drag or click; the keyboard route is the street search and the latitude/longitude fields. Confirm that is enough.
 - **IBAN/BIC `autocomplete`** left unset on purpose.
 - **Manual pass** (section 3) with VoiceOver and keyboard only has not been done. This is the main thing left: automated tools find roughly a third of real problems.

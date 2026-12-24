@@ -234,7 +234,7 @@ function stayChip(
 ): HTMLAnchorElement {
   const chip = document.createElement('a');
   chip.href = stay.href;
-  chip.setAttribute('aria-label', `${stay.name}, ${stay.priceLabel}`);
+  // No aria-label: the link is named by its own text (name, then price), so the name can never differ from what is visible (WCAG 2.5.3).
   Object.assign(chip.style, chipStyle(palette));
   const name = document.createElement('span');
   name.textContent = stay.name;

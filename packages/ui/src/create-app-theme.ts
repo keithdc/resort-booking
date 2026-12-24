@@ -26,7 +26,8 @@ export function createAppTheme(surface: AppSurface): Theme {
         main: '#1b3a4b',
       },
       secondary: {
-        main: '#9a5b3c',
+        // Darkened from #9a5b3c (4.4:1 on the tinted outlined chips): 5:1 or better on every guest surface (docs/21).
+        main: '#8a4f33',
       },
       success: {
         main: '#2f6f4e',
@@ -65,6 +66,19 @@ export function createAppTheme(surface: AppSurface): Theme {
             boxShadow: '0 0 0 2px #ffffff',
           },
         }),
+      },
+      // MUI buttons, icon buttons, tabs, menu items and clickable chips all draw on ButtonBase, which sets `outline: 0`
+      // and relies on a faint ripple. That beats the global rule above, so the ring is repeated here for keyboard focus only.
+      MuiButtonBase: {
+        styleOverrides: {
+          root: ({ theme }) => ({
+            '&.Mui-focusVisible': {
+              outline: `2px solid ${theme.palette.primary.main}`,
+              outlineOffset: 2,
+              boxShadow: '0 0 0 2px #ffffff',
+            },
+          }),
+        },
       },
       MuiButton: {
         defaultProps: {

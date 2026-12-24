@@ -91,16 +91,14 @@ export function PropertyStayList({
             }}
           >
             {entries.map((entry, index) => (
-              <BlurFade key={entry.house.id} delay={index * 0.06}>
-                <Box component="li">
-                  <HouseListingCard
-                    house={entry.house}
-                    quote={entry.quote}
-                    stay={stay}
-                    availability={entry.availability}
-                    offers={offersForHouse(offers, entry.house.id)}
-                  />
-                </Box>
+              <BlurFade key={entry.house.id} delay={index * 0.06} as="li">
+                <HouseListingCard
+                  house={entry.house}
+                  quote={entry.quote}
+                  stay={stay}
+                  availability={entry.availability}
+                  offers={offersForHouse(offers, entry.house.id)}
+                />
               </BlurFade>
             ))}
           </Box>

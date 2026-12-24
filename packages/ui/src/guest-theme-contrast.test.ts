@@ -13,6 +13,8 @@ const PAGE = palette.background.default;
 const PAPER = palette.background.paper;
 const FIELD_BORDER = '#878787';
 const WHITE = '#ffffff';
+/** Page colour under an outlined chip's tint and its pressed/hover state, measured in a real browser. */
+const CHIP_TINTS = ['#ede9e4', '#e6e1da'] as const;
 
 /** [name, foreground, background, minimum ratio] */
 const PAIRS: ReadonlyArray<readonly [string, string, string, number]> = [
@@ -22,6 +24,8 @@ const PAIRS: ReadonlyArray<readonly [string, string, string, number]> = [
   ['white on primary button', WHITE, palette.primary.main, 4.5],
   ['secondary (prices, links) on paper', palette.secondary.main, PAPER, 4.5],
   ['secondary (prices, links) on page', palette.secondary.main, PAGE, 4.5],
+  ['secondary on a tinted outlined chip', palette.secondary.main, CHIP_TINTS[0], 4.5],
+  ['secondary on a pressed outlined chip', palette.secondary.main, CHIP_TINTS[1], 4.5],
   ['white on secondary button', WHITE, palette.secondary.main, 4.5],
   ['white on success', WHITE, palette.success.main, 4.5],
   ['success as text on paper', palette.success.main, PAPER, 4.5],
@@ -37,6 +41,13 @@ const PAIRS: ReadonlyArray<readonly [string, string, string, number]> = [
 describe('guest theme contrast', () => {
   it.each(PAIRS.map((pair) => [pair[0], pair] as const))('%s is readable', (_name, [, foreground, background, minimum]) => {
     expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(minimum);
+  });
+
+  it('draws a keyboard focus ring on every MUI button (ButtonBase sets outline: 0 and would hide it)', () => {
+    const root = theme.components?.MuiButtonBase?.styleOverrides?.root;
+    expect(typeof root).toBe('function');
+    const styles = (root as (arg: { theme: typeof theme }) => Record<string, Record<string, unknown>>)({ theme });
+    expect(styles['&.Mui-focusVisible']?.outline).toBe(`2px solid ${palette.primary.main}`);
   });
 
   it('draws the field border from the same colour the test checks', () => {
