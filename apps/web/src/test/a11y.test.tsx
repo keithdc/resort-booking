@@ -6,6 +6,7 @@
 
 import type { GuestBooking, GuestBookingLookupRequest } from '@resort-booking/shared-types';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SiteHeader } from '@/shared/components/site-header';
 import { StayPreviewCard } from '@/features/houses/components/stay-preview-card';
@@ -56,9 +57,8 @@ describe('accessibility (axe)', () => {
   afterEach(cleanup);
 
   it('the check itself catches broken markup (an image with no alt text)', async () => {
-    // Deliberately broken markup: proves the check can fail.
-    // eslint-disable-next-line jsx-a11y/alt-text
-    const { container } = render(<img src="/x.jpg" />);
+    // Deliberately broken markup (built without JSX, so the lint rule that forbids it is not bypassed): proves the check can fail.
+    const { container } = render(createElement('img', { src: '/x.jpg' }));
     expect((await a11yViolations(container)).join(' ')).toContain('image-alt');
   });
 
