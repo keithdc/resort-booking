@@ -23,7 +23,7 @@ export function RebookQuoteSummary({ quote }: RebookQuoteSummaryProps): React.JS
   const kind = balanceKind(quote);
   const extrasLabel = extrasCarriedLabel(quote.extras);
   return (
-    <Stack spacing={0.5} aria-label="Price of the new dates">
+    <Stack spacing={0.5} role="group" aria-label="Price of the new dates">
       <Typography sx={{ fontWeight: 600 }}>
         {quote.newCheckIn} to {quote.newCheckOut} · {quote.nights} night{quote.nights === 1 ? '' : 's'}
       </Typography>

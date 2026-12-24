@@ -9,6 +9,7 @@
 import type { HouseAmenityWrite, HouseDetail, HouseSummary, HouseWrite, PhotoWrite } from '@resort-booking/shared-types';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -145,18 +146,22 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
         Each stay has its own calendar. What is already in the stay (mattress, pillows) is listed here.
         Things guests can ask you to provide live under Guest extras.
       </Typography>
-      {error !== null ? <Alert severity="error">{error}</Alert> : null}
+      {error !== null && !open ? <Alert severity="error">{error}</Alert> : null}
       {houses.length === 0 ? <Typography>No stays yet. Add the first one to take bookings.</Typography> : null}
       {houses.length > 0 ? (
         <TableContainer sx={stickyFirstColumn}>
-<Table size="small">
+<Table size="small" aria-label="Stays of this property">
           <TableHead>
             <TableRow>
               <TableCell>Stay</TableCell>
               <TableCell>Capacity</TableCell>
               <TableCell>Standard rate</TableCell>
               <TableCell>Published</TableCell>
-              <TableCell />
+              <TableCell>
+                <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+                  Actions
+                </Box>
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -178,6 +183,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
                 <TableCell align="right" onClick={(event): void => event.stopPropagation()}>
                   <Button
                     size="small"
+                    aria-label={`Seasonal rates for ${house.name}`}
                     onClick={(): void => {
                       setRatesHouse(house);
                     }}
@@ -186,6 +192,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
                   </Button>
                   <Button
                     size="small"
+                    aria-label={`Calendar sync for ${house.name}`}
                     onClick={(): void => {
                       setSyncHouse(house);
                     }}
@@ -217,6 +224,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
         <DialogTitle>{editingId === null ? 'Add a stay' : 'Edit stay'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {error !== null && open ? <Alert severity="error">{error}</Alert> : null}
             <TextField
               label="Name"
               required
@@ -278,18 +286,18 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
               }
               label="Show this stay on the website"
             />
-            <Typography variant="subtitle2">Photos guests will see</Typography>
+            <Typography variant="subtitle2" component="h3">Photos guests will see</Typography>
             <PhotoRankEditor
               photos={draft.photos}
               onChange={(photos): void => {
                 setDraft((current): HouseDraft => ({ ...current, photos }));
               }}
             />
-            <Typography variant="subtitle2">Already in the stay</Typography>
+            <Typography variant="subtitle2" component="h3">Already in the stay</Typography>
             {draft.amenities.map((amenity, index): React.JSX.Element => (
               <Stack key={`amenity-${index}`} spacing={1}>
                 <TextField
-                  label="Item"
+                  label={`Item ${index + 1}`}
                   fullWidth
                   value={amenity.name}
                   onChange={(event): void => {
@@ -303,7 +311,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
                   }}
                 />
                 <TextField
-                  label="Details"
+                  label={`Details for item ${index + 1}`}
                   fullWidth
                   multiline
                   minRows={3}
@@ -320,6 +328,7 @@ export function PropertyHousesForm({ propertyId, initial }: PropertyHousesFormPr
                   }}
                 />
                 <Button
+                  aria-label={`Remove item ${index + 1}`}
                   onClick={(): void => {
                     setDraft((current): HouseDraft => ({
                       ...current,

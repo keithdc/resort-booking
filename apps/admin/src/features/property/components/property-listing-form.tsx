@@ -172,7 +172,7 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
         ) : null}
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>
+            <Typography variant="h6" component="h2" gutterBottom>
               About this place
             </Typography>
             <Stack spacing={2}>
@@ -236,7 +236,7 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
         </Card>
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>
+            <Typography variant="h6" component="h2" gutterBottom>
               Photos guests will see
             </Typography>
             <PhotoRankEditor
@@ -249,7 +249,7 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
         </Card>
         <Card>
           <CardContent>
-            <Typography variant="h6" gutterBottom>
+            <Typography variant="h6" component="h2" gutterBottom>
               Where it is
             </Typography>
             <Typography color="text.secondary" sx={{ mb: 2 }}>
@@ -303,7 +303,7 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
                   : 'Search above, or tap the map to place the pin.'}
               </Typography>
               {lookupHint !== null ? (
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" role="status">
                   {lookupHint}
                 </Typography>
               ) : null}

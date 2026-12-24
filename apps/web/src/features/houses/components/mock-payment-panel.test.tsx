@@ -65,7 +65,7 @@ describe('MockPaymentPanel', () => {
 
     renderPanel();
 
-    expect(screen.getByLabelText('Preparing payment')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('Preparing your payment');
   });
 
   it('says plainly that no real money moves and offers the exact amount to pay', async () => {

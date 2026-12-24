@@ -104,7 +104,7 @@ export function StaffSidebar({
         </Box>
         {collapsed ? null : (
           <Box>
-            <Typography variant="subtitle1" sx={{ lineHeight: 1.2, fontWeight: 700 }}>
+            <Typography variant="subtitle1" component="p" sx={{ lineHeight: 1.2, fontWeight: 700 }}>
               Humphreys
             </Typography>
             <Typography variant="overline" sx={{ lineHeight: 1.4, opacity: 0.8 }}>

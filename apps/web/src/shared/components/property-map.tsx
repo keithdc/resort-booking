@@ -47,7 +47,7 @@ export function PropertyMap({ latitude, longitude, label }: PropertyMapProps): R
         {MapView !== null ? (
           <MapView latitude={latitude} longitude={longitude} label={label} />
         ) : (
-          <Box sx={{ p: 2, color: 'text.secondary' }}>Loading map…</Box>
+          <Box role="status" sx={{ p: 2, color: 'text.secondary' }}>Loading map…</Box>
         )}
       </Box>
       <Stack spacing={1} sx={{ mt: 1.5 }}>
@@ -55,13 +55,13 @@ export function PropertyMap({ latitude, longitude, label }: PropertyMapProps): R
           Map from OpenStreetMap. Turn-by-turn opens in Google or Apple Maps.
         </Typography>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-          <Button href={osmUrl} target="_blank" rel="noopener noreferrer" variant="outlined" fullWidth>
+          <Button href={osmUrl} target="_blank" rel="noopener noreferrer" variant="outlined" fullWidth aria-label="OpenStreetMap (opens in a new tab)">
             OpenStreetMap
           </Button>
-          <Button href={googleUrl} target="_blank" rel="noopener noreferrer" variant="outlined" fullWidth>
+          <Button href={googleUrl} target="_blank" rel="noopener noreferrer" variant="outlined" fullWidth aria-label="Google Maps (opens in a new tab)">
             Google Maps
           </Button>
-          <Button href={appleUrl} target="_blank" rel="noopener noreferrer" variant="outlined" fullWidth>
+          <Button href={appleUrl} target="_blank" rel="noopener noreferrer" variant="outlined" fullWidth aria-label="Apple Maps (opens in a new tab)">
             Apple Maps
           </Button>
         </Stack>

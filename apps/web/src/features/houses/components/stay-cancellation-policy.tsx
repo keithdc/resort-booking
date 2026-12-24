@@ -45,7 +45,7 @@ export function StayCancellationPolicy({ policy, currencyCode }: StayCancellatio
         <Typography sx={{ fontWeight: 600, mb: 1 }}>
           {headline ?? 'The refund terms for this property have not been published yet.'}
         </Typography>
-        <Button variant="outlined" fullWidth onClick={(): void => setPolicyOpen(true)} sx={{ minHeight: 48 }}>
+        <Button variant="outlined" fullWidth aria-haspopup="dialog" onClick={(): void => setPolicyOpen(true)} sx={{ minHeight: 48 }}>
           See cancellation details
         </Button>
       </Box>
@@ -54,15 +54,15 @@ export function StayCancellationPolicy({ policy, currencyCode }: StayCancellatio
         open={policyOpen}
         onClose={(): void => setPolicyOpen(false)}
         sx={{ display: { md: 'none' } }}
-        slotProps={{ paper: { sx: { maxHeight: '90vh', borderTopLeftRadius: 16, borderTopRightRadius: 16 } } }}
+        slotProps={{ paper: { role: 'dialog', 'aria-modal': true, 'aria-label': 'Cancellation and changes', sx: { maxHeight: '90vh', borderTopLeftRadius: 16, borderTopRightRadius: 16 } } }}
       >
         <Box sx={{ p: 2, pb: 'calc(16px + env(safe-area-inset-bottom))' }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
             <Typography variant="h6" component="h2">
               Cancellation and changes
             </Typography>
-            <IconButton aria-label="Close" onClick={(): void => setPolicyOpen(false)} sx={{ width: 44, height: 44 }}>
-              <CloseIcon />
+            <IconButton aria-label="Close cancellation details" onClick={(): void => setPolicyOpen(false)} sx={{ width: 44, height: 44 }}>
+              <CloseIcon aria-hidden />
             </IconButton>
           </Stack>
           <CancellationPolicySection policy={policy} currencyCode={currencyCode} checkIn={checkIn} embedded />

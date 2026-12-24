@@ -82,7 +82,9 @@ export function HouseRatePeriodsDialog({
                   <TableCell>First night</TableCell>
                   <TableCell>Last night</TableCell>
                   <TableCell>Per night</TableCell>
-                  <TableCell />
+                  <TableCell>
+                    <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>Actions</span>
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -93,10 +95,10 @@ export function HouseRatePeriodsDialog({
                     <TableCell>{period.endDate}</TableCell>
                     <TableCell>{formatCents(period.nightlyRateCents, currency)}</TableCell>
                     <TableCell align="right">
-                      <Button size="small" onClick={(): void => state.startEdit(period)}>
+                      <Button size="small" aria-label={`Edit, ${period.label}`} onClick={(): void => state.startEdit(period)}>
                         Edit
                       </Button>
-                      <Button size="small" color="error" onClick={(): void => setDeleteId(period.id)}>
+                      <Button size="small" color="error" aria-label={`Delete, ${period.label}`} onClick={(): void => setDeleteId(period.id)}>
                         Delete
                       </Button>
                     </TableCell>

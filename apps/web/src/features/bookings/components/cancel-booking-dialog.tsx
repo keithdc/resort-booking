@@ -37,9 +37,10 @@ export function CancelBookingDialog({ open, quote, reference, pending, onKeep, o
       maxWidth="xs"
       fullScreen={compact}
       aria-labelledby="cancel-booking-title"
+      aria-describedby="cancel-booking-description"
     >
       <DialogTitle id="cancel-booking-title">Cancel booking {reference}?</DialogTitle>
-      <DialogContent>
+      <DialogContent id="cancel-booking-description">
         <Alert severity={noRefund ? 'error' : 'warning'} sx={{ mb: 2 }}>
           {noRefund
             ? 'You will not get any money back for this cancellation.'

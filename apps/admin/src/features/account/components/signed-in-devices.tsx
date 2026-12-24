@@ -115,7 +115,7 @@ export function SignedInDevices(): React.JSX.Element {
   const others = sessions?.filter((session: StaffSessionInfo): boolean => !session.current) ?? [];
 
   return (
-    <Stack spacing={2} aria-label="Signed-in devices">
+    <Stack spacing={2} role="group" aria-label="Signed-in devices">
       <Stack direction="row" spacing={1.5} alignItems="center">
         <DevicesOutlinedIcon color="action" />
         <Typography variant="h6" component="h3">
@@ -127,10 +127,10 @@ export function SignedInDevices(): React.JSX.Element {
         with your password.
       </Typography>
       {error !== null ? <Alert severity="error">{error}</Alert> : null}
-      {sessions === null && error === null ? <Skeleton variant="rounded" height={88} aria-label="Loading signed-in devices" /> : null}
+      {sessions === null && error === null ? <Skeleton variant="rounded" height={88} role="status" aria-label="Loading signed-in devices" /> : null}
       {sessions !== null && sessions.length === 0 ? <Alert severity="info">No signed-in devices found.</Alert> : null}
       {sessions !== null && sessions.length > 0 ? (
-        <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0 }}>
+        <Stack component="ul" spacing={1.5} aria-label="Devices signed in to your account" sx={{ m: 0, p: 0 }}>
           {sessions.map(
             (session: StaffSessionInfo): React.JSX.Element => (
               <DeviceCard key={session.id} session={session} onSignOut={(target: StaffSessionInfo): void => setConfirming({ kind: 'one', session: target })} />

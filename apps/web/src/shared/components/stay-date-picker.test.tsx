@@ -36,8 +36,13 @@ async function openCalendar(): Promise<void> {
   await userEvent.click(screen.getByRole('button', { name: /choose date/i }));
 }
 
+/** The day cell by its visible number (booked days carry a longer accessible name, see the label test below). */
 function dayButton(day: string): HTMLElement {
-  return screen.getByRole('gridcell', { name: day });
+  const cell = screen.getAllByRole('gridcell').find((candidate): boolean => candidate.textContent === day);
+  if (cell === undefined) {
+    throw new Error(`No day cell shows ${day}`);
+  }
+  return cell;
 }
 
 describe('StayDatePicker', (): void => {
@@ -57,6 +62,14 @@ describe('StayDatePicker', (): void => {
     rerender(<Harness />);
 
     expect(screen.getByText('July 2027')).toBeTruthy();
+  });
+
+  it('tells a screen reader a booked day is booked, and leaves other days with their plain label', async (): Promise<void> => {
+    render(<Harness />);
+    await openCalendar();
+
+    expect(dayButton('15').getAttribute('aria-label')).toBe('Tuesday 15 June 2027, booked');
+    expect(dayButton('14').getAttribute('aria-label') ?? '').not.toMatch(/booked/);
   });
 
   it('disables booked nights', async (): Promise<void> => {

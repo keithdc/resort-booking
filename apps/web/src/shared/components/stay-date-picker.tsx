@@ -121,9 +121,10 @@ export function StayDatePicker({
           sx: { minWidth: 190, '& .MuiInputBase-root': { height: 56 } },
         },
         field: { clearable: true },
-        day: (state): { className?: string; sx?: typeof BOOKED_DAY_SX } =>
+        // The slash is only visual: the label says "booked" so a screen reader gives the reason, not just "dimmed".
+        day: (state): { className?: string; sx?: typeof BOOKED_DAY_SX; 'aria-label'?: string } =>
           isDayUnavailable(unavailable, state.day.format(ISO_FORMAT))
-            ? { className: BOOKED_DAY_CLASS, sx: BOOKED_DAY_SX }
+            ? { className: BOOKED_DAY_CLASS, sx: BOOKED_DAY_SX, 'aria-label': `${state.day.format('dddd D MMMM YYYY')}, booked` }
             : {},
       }}
     />

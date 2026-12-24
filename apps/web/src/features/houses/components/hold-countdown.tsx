@@ -49,7 +49,7 @@ export function HoldCountdown({
     );
   }
   return (
-    <Stack spacing={1} aria-label="Hold countdown">
+    <Stack spacing={1} role="group" aria-label="Hold countdown">
       <Typography>We are holding these dates for you for {formatHoldDuration(totalSeconds)}.</Typography>
       <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
         <Typography

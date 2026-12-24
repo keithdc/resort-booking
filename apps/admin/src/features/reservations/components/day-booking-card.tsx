@@ -82,6 +82,7 @@ export function DayBookingCard({ stay, selected, onOpen }: DayBookingCardProps):
       type="button"
       title={fullDetails}
       aria-label={`Open booking of ${stay.bookerName}`}
+      aria-describedby={`day-booking-${stay.id}`}
       aria-pressed={selected}
       onClick={(): void => onOpen(stay.id)}
       sx={{
@@ -120,6 +121,7 @@ export function DayBookingCard({ stay, selected, onOpen }: DayBookingCardProps):
           variant="caption"
           color="text.secondary"
           display="block"
+          id={`day-booking-${stay.id}`}
           sx={{ whiteSpace: { xs: 'normal', sm: 'nowrap' }, overflow: 'hidden', textOverflow: 'ellipsis' }}
         >
           {details}

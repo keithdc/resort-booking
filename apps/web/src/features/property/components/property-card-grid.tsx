@@ -41,7 +41,7 @@ export function PropertyCardGrid({ properties, headingLevel = 'h3' }: PropertyCa
                     sizes="(max-width: 899px) 100vw, 600px"
                     loading="lazy"
                     decoding="async"
-                    alt={property.name}
+                    alt=""
                     sx={{ objectFit: 'cover' }}
                   />
                 ) : (

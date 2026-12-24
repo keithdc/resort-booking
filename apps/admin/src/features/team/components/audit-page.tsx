@@ -110,7 +110,7 @@ export function AuditPage(): React.JSX.Element {
         ) : null}
 
         {audit.loading ? (
-          <Stack spacing={1} aria-busy="true" aria-label="Loading audit log">
+          <Stack spacing={1} aria-busy="true" role="status" aria-label="Loading audit log">
             <Skeleton variant="rounded" height={44} />
             <Skeleton variant="rounded" height={44} />
             <Skeleton variant="rounded" height={44} />

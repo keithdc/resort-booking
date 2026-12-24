@@ -13,6 +13,7 @@ import SearchOffOutlinedIcon from '@mui/icons-material/SearchOffOutlined';
 import {
   Alert,
   Box,
+  ButtonBase,
   Chip,
   MenuItem,
   Paper,
@@ -115,7 +116,7 @@ export function RefundsPage(): React.JSX.Element {
         </Alert>
       ) : null}
       {state.loading ? (
-        <Stack spacing={1} aria-label="Loading refunds" aria-busy="true">
+        <Stack spacing={1} role="status" aria-label="Loading refunds" aria-busy="true">
           <Skeleton variant="rounded" height={44} />
           <Skeleton variant="rounded" height={44} />
           <Skeleton variant="rounded" height={44} />
@@ -190,7 +191,19 @@ export function RefundsPage(): React.JSX.Element {
           <TableBody>
             {state.visible.map((refund: StaffRefund): React.JSX.Element => (
               <TableRow key={refund.id} hover sx={{ cursor: 'pointer' }} onClick={(): void => setOpenId(refund.id)}>
-                <TableCell sx={{ fontWeight: 600 }}>{refund.reference}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>
+                  {/* The row click is a mouse shortcut; this button is the keyboard and screen reader way in. */}
+                  <ButtonBase
+                    aria-label={`Open refund ${refund.reference}`}
+                    onClick={(event): void => {
+                      event.stopPropagation();
+                      setOpenId(refund.id);
+                    }}
+                    sx={{ font: 'inherit', fontWeight: 'inherit', textDecoration: 'underline', borderRadius: 0.5, '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 } }}
+                  >
+                    {refund.reference}
+                  </ButtonBase>
+                </TableCell>
                 <TableCell>{refund.bookerName}</TableCell>
                 <TableCell>
                   {refund.stayName}, {refund.propertyName}

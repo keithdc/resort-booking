@@ -11,8 +11,8 @@ import { CircularProgress, Container } from '@mui/material';
  */
 export default function Loading(): React.JSX.Element {
   return (
-    <Container sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
-      <CircularProgress />
+    <Container role="status" aria-live="polite" sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
+      <CircularProgress aria-label="Loading" />
     </Container>
   );
 }

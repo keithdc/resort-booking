@@ -23,7 +23,7 @@ interface NewBookingQuoteSummaryProps {
 export function NewBookingQuoteSummary({ quote, loading = false }: NewBookingQuoteSummaryProps): React.JSX.Element {
   if (quote === null) {
     return (
-      <Stack spacing={0.5} aria-label="Price of the stay" aria-busy="true">
+      <Stack spacing={0.5} role="status" aria-label="Price of the stay" aria-busy="true">
         <Skeleton variant="text" width="70%" />
         <Stack direction="row" justifyContent="space-between" spacing={2} alignItems="center" sx={{ minHeight: 24 }}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
@@ -38,6 +38,7 @@ export function NewBookingQuoteSummary({ quote, loading = false }: NewBookingQuo
   return (
     <Stack
       spacing={0.5}
+      role="status"
       aria-label="Price of the stay"
       aria-busy={loading}
       sx={{ '& > *:not(:last-child)': { opacity: loading ? 0.5 : 1, transition: 'opacity 150ms' } }}

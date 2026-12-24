@@ -4,7 +4,10 @@
  * @dependencies OccupancyHomePage
  */
 
+import type { Metadata } from 'next';
 import { OccupancyHomePage } from '@/features/reservations';
+
+export const metadata: Metadata = { title: 'Calendar' };
 
 export const dynamic = 'force-dynamic';
 

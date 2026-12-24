@@ -179,7 +179,7 @@ describe('HouseRatePeriodsDialog', () => {
     renderDialog();
     await screen.findByRole('table');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Edit/ }));
     expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe('Peak summer');
     expect(screen.queryByLabelText('Apply to all stays at this property')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -192,7 +192,7 @@ describe('HouseRatePeriodsDialog', () => {
       renderDialog();
       await screen.findByRole('table');
 
-      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Delete/ }));
       await userEvent.click(await screen.findByRole('button', { name: 'Keep it' }));
 
       expect(api.deleteRatePeriod).not.toHaveBeenCalled();
@@ -203,7 +203,7 @@ describe('HouseRatePeriodsDialog', () => {
       renderDialog();
       await screen.findByRole('table');
 
-      await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Delete/ }));
       await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
       await waitFor(() => expect(api.deleteRatePeriod).toHaveBeenCalledWith('a'));

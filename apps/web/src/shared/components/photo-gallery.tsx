@@ -273,6 +273,13 @@ export function PhotoGallery({ photos, altFallback, fullBleedOnPhone = false }: 
                 </>
               ) : null}
             </Box>
+            <Box
+              role="status"
+              aria-live="polite"
+              sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}
+            >
+              {`Photo ${String(openIndex + 1)} of ${String(photos.length)}`}
+            </Box>
             <Typography sx={{ px: 2, py: 1.5 }} color="text.secondary">
               {photos[openIndex]?.altText ?? altFallback}
               <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>

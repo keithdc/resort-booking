@@ -83,7 +83,7 @@ export function OwnerAccountForm({ initial }: OwnerAccountFormProps): React.JSX.
     <Stack spacing={3}>
       {error !== null ? <Alert severity="error">{error}</Alert> : null}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-        <TextField label="Your name" value={name} onChange={(event): void => setName(event.target.value)} />
+        <TextField label="Your name" autoComplete="name" value={name} onChange={(event): void => setName(event.target.value)} />
         <EmailField label="Login email" required value={email} onChange={setEmail} autoComplete="username" />
       </Box>
       <SaveBar

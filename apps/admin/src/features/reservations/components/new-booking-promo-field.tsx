@@ -158,6 +158,7 @@ export function NewBookingPromoField({
               }
               slotProps={{
                 input: params.InputProps,
+                formHelperText: { 'aria-live': 'polite' },
                 inputLabel: params.InputLabelProps,
                 htmlInput: { ...params.inputProps, maxLength: 40, autoCapitalize: 'characters', autoComplete: 'off', autoCorrect: 'off', spellCheck: false },
               }}

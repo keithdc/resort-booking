@@ -65,7 +65,7 @@ export function SidebarLink({ item, active, collapsed, badgeCount = 0, onNavigat
           '&.Mui-focusVisible': { outline: 2, outlineStyle: 'solid', outlineColor: 'secondary.light', outlineOffset: -2 },
         }}
       >
-        <Badge badgeContent={badgeCount} max={99} color="secondary" overlap="circular">
+        <Badge badgeContent={badgeCount} max={99} color="secondary" overlap="circular" slotProps={{ badge: { "aria-hidden": true } }}>
           <Box component="span" sx={{ display: 'inline-flex', '& svg': { fontSize: { xs: 20, md: 24 } } }}>
             {active ? item.activeIcon : item.idleIcon}
           </Box>

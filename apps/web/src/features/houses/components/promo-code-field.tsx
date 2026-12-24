@@ -56,6 +56,7 @@ export function PromoCodeField({
         error={result !== null && !result.applied}
         helperText={result !== null && hasApplied ? result.message : undefined}
         slotProps={{
+          formHelperText: { role: 'status' },
           htmlInput: { maxLength: 40, autoCapitalize: 'characters', autoComplete: 'off', autoCorrect: 'off', spellCheck: false, enterKeyHint: 'done' },
         }}
       />

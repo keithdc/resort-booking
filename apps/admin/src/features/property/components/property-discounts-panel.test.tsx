@@ -277,7 +277,7 @@ describe('PropertyDiscountsPanel', () => {
     await screen.findByRole('table');
 
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    await userEvent.click(within(row('Welcome code')).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(row('Welcome code')).getByRole('button', { name: /^Delete/ }));
 
     expect(screen.queryByRole('dialog', { name: 'Edit discount' })).toBeNull();
     expect(await screen.findByRole('dialog', { name: 'Remove this discount?' })).toBeTruthy();
@@ -416,7 +416,7 @@ describe('PropertyDiscountsPanel', () => {
       renderPanel();
       await screen.findByRole('table');
 
-      await userEvent.click(within(row('Long stay')).getByRole('button', { name: 'Delete' }));
+      await userEvent.click(within(row('Long stay')).getByRole('button', { name: /^Delete/ }));
       expect(screen.queryByRole('dialog', { name: 'Edit discount' })).toBeNull();
       await userEvent.click(await screen.findByRole('button', { name: 'Keep it' }));
 
@@ -428,7 +428,7 @@ describe('PropertyDiscountsPanel', () => {
       renderPanel();
       await screen.findByRole('table');
 
-      await userEvent.click(within(row('Long stay')).getByRole('button', { name: 'Delete' }));
+      await userEvent.click(within(row('Long stay')).getByRole('button', { name: /^Delete/ }));
       await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
 
       await waitFor(() => expect(api.deleteDiscount).toHaveBeenCalledWith('long'));

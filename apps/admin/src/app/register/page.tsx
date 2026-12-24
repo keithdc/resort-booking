@@ -4,7 +4,10 @@
  * @dependencies RegisterPage
  */
 
+import type { Metadata } from 'next';
 import { RegisterPage } from '@/features/registration';
+
+export const metadata: Metadata = { title: 'Create account' };
 
 export const dynamic = 'force-dynamic';
 

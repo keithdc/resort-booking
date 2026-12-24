@@ -42,7 +42,7 @@ export function CalendarDayPanel({ date, guests, loading, openStayId, onOpen }: 
       </Stack>
       <Box sx={{ p: { xs: 1.5, sm: 2 } }}>
         {loading ? (
-          <Stack spacing={1} aria-label="Loading bookings" aria-busy="true">
+          <Stack spacing={1} role="status" aria-label="Loading bookings" aria-busy="true">
             <Skeleton variant="rounded" height={58} />
             <Skeleton variant="rounded" height={58} />
           </Stack>

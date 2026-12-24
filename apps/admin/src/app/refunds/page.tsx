@@ -4,7 +4,10 @@
  * @dependencies RefundsPage
  */
 
+import type { Metadata } from 'next';
 import { RefundsPage } from '@/features/refunds';
+
+export const metadata: Metadata = { title: 'Refunds' };
 
 export const dynamic = 'force-dynamic';
 

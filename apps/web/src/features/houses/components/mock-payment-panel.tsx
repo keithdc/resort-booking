@@ -37,8 +37,8 @@ export function MockPaymentPanel({ holdId, onConfirmed, onDeclined }: MockPaymen
 
   if (phase === 'starting') {
     return (
-      <Stack direction="row" spacing={1} alignItems="center" aria-label="Preparing payment">
-        <CircularProgress size={18} />
+      <Stack direction="row" spacing={1} alignItems="center" role="status">
+        <CircularProgress size={18} aria-hidden />
         <Typography color="text.secondary">Preparing your payment…</Typography>
       </Stack>
     );
@@ -63,14 +63,14 @@ export function MockPaymentPanel({ holdId, onConfirmed, onDeclined }: MockPaymen
   const busy = phase === 'paying';
 
   return (
-    <Stack spacing={1.5} aria-label="Payment">
+    <Stack spacing={1.5} role="group" aria-label="Payment">
       {payment?.simulated === true ? (
         <Alert severity="info">Test mode: no real money moves. Use the buttons below to simulate the payment.</Alert>
       ) : null}
       {state.error !== null ? <Alert severity="error">{state.error}</Alert> : null}
       {payment !== null && phase !== 'error' ? (
         <>
-          <Button variant="contained" size="large" fullWidth sx={{ minHeight: 52 }} disabled={busy} onClick={(): void => void state.pay()}>
+          <Button variant="contained" size="large" fullWidth sx={{ minHeight: 52 }} disabled={busy} aria-busy={busy} onClick={(): void => void state.pay()}>
             {busy ? 'Processing…' : `Pay ${amount}`}
           </Button>
           <Button fullWidth disabled={busy} onClick={(): void => void state.decline()}>

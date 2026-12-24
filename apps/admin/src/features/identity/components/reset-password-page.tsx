@@ -91,7 +91,7 @@ export function ResetPasswordPage(): React.JSX.Element {
   if (stage.state === 'loading') {
     return (
       <AuthLayout icon={icon} title="Reset your password">
-        <Stack spacing={2} aria-busy="true" aria-label="Opening your link">
+        <Stack spacing={2} role="status" aria-busy="true" aria-label="Opening your link">
           <Skeleton variant="rounded" height={72} />
           <Skeleton variant="rounded" height={56} />
         </Stack>
