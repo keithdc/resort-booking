@@ -4,10 +4,13 @@
  * @dependencies PropertyListingForm, AdminOnly
  */
 
+import type { Metadata } from 'next';
 import AddHomeWorkOutlinedIcon from '@mui/icons-material/AddHomeWorkOutlined';
 import { PropertyListingForm } from '@/features/property/components/property-listing-form';
 import { AdminOnly } from '@/shared/components/admin-only';
 import { PageHeader } from '@/shared/components/page-header';
+
+export const metadata: Metadata = { title: 'Add a property' };
 
 export const dynamic = 'force-dynamic';
 

@@ -121,6 +121,7 @@ export function ReportHeader({
             color="primary"
             variant="outlined"
             label={rangeLabel === '' ? 'Choose the first and last day' : rangeLabel}
+            role="group"
             aria-label={`Dates covered: ${rangeLabel === '' ? 'not chosen yet' : rangeLabel}`}
             sx={{ fontWeight: 600, maxWidth: '100%' }}
           />

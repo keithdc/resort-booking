@@ -21,3 +21,4 @@ Same instructions as `AGENTS.md`. Full rules:
 - `docs/18-dev-database-roles-explained.md`
 - `docs/19-owner-handover.md`
 - `docs/20-staging-deploy.md`
+- `docs/21-accessibility.md`

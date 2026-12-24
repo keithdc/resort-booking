@@ -41,7 +41,7 @@ export function AuthLayout({ icon, title, description, children }: AuthLayoutPro
             H
           </Box>
           <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+            <Typography variant="subtitle1" component="p" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
               Humphreys
             </Typography>
             <Typography variant="overline" color="text.secondary" sx={{ lineHeight: 1.4 }}>

@@ -4,8 +4,11 @@
  * @dependencies StaffPropertiesPage, AdminOnly
  */
 
+import type { Metadata } from 'next';
 import { StaffPropertiesPage } from '@/features/property';
 import { AdminOnly } from '@/shared/components/admin-only';
+
+export const metadata: Metadata = { title: 'Properties' };
 
 export const dynamic = 'force-dynamic';
 

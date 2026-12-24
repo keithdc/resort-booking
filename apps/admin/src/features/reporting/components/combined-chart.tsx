@@ -36,8 +36,8 @@ interface CombinedChartProps {
 
 /**
  * ONE chart: bars for revenue (left scale) and a line for how full the stays were (right scale, 0 to
- * 100%). Each column can be opened with the keyboard or a click; a hidden table repeats the numbers
- * for screen readers.
+ * 100%). Each column can be opened with the keyboard or a click (the group is not role=img, which would
+ * hide the buttons inside it); a hidden table repeats the numbers for screen readers.
  */
 export function CombinedChart({ buckets, currencyCode, onSelect }: CombinedChartProps): React.JSX.Element {
   const theme = useTheme();
@@ -52,12 +52,19 @@ export function CombinedChart({ buckets, currencyCode, onSelect }: CombinedChart
   const summary = `Revenue as bars and occupancy as a line, ${buckets.length} ${buckets.length === 1 ? 'bar' : 'bars'}.`;
 
   return (
-    <Box sx={{ width: '100%', overflowX: 'auto' }}>
+    <Box
+      sx={{
+        width: '100%',
+        overflowX: 'auto',
+        // The columns are keyboard stops: show a clear ring on the focused one (WCAG 2.4.7).
+        '& g[role="button"]:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
+      }}
+    >
       <Box sx={{ display: 'flex', columnGap: 3, rowGap: 0.5, mb: 1, flexWrap: 'wrap' }}>
         <Legend color={barColor} label="Revenue (left scale)" shape="bar" />
         <Legend color={lineColor} label="Occupancy (right scale)" shape="line" />
       </Box>
-      <svg viewBox={`0 0 ${String(area.width)} ${String(area.height)}`} role="img" aria-label={summary} style={{ width: '100%', minWidth: phone ? 0 : 520, height: 'auto' }}>
+      <svg viewBox={`0 0 ${String(area.width)} ${String(area.height)}`} role="group" aria-label={summary} style={{ width: '100%', minWidth: phone ? 0 : 520, height: 'auto' }}>
         {[0, 0.5, 1].map((fraction: number): React.JSX.Element => {
           const y = geometry.plotBottom - fraction * (geometry.plotBottom - geometry.plotTop);
           return (
@@ -83,7 +90,7 @@ export function CombinedChart({ buckets, currencyCode, onSelect }: CombinedChart
               role="button"
               tabIndex={0}
               aria-label={`${bucket.title}: revenue ${formatCents(bucket.revenueCents, currencyCode)}, occupancy ${bucket.occupancyPercent}%. Open the bookings.`}
-              style={{ cursor: 'pointer', outline: 'none' }}
+              style={{ cursor: 'pointer' }}
               onClick={(): void => {
                 onSelect(bucket);
               }}
@@ -105,9 +112,9 @@ export function CombinedChart({ buckets, currencyCode, onSelect }: CombinedChart
             </g>
           );
         })}
-        {geometry.line.length > 1 ? <polyline points={polylinePoints(geometry.line)} fill="none" stroke={lineColor} strokeWidth={2.5} strokeLinejoin="round" /> : null}
+        {geometry.line.length > 1 ? <polyline aria-hidden points={polylinePoints(geometry.line)} fill="none" stroke={lineColor} strokeWidth={2.5} strokeLinejoin="round" /> : null}
         {geometry.line.map((point, index): React.JSX.Element => (
-          <circle key={buckets[index]?.key ?? index} cx={point.x} cy={point.y} r={3} fill={lineColor} />
+          <circle key={buckets[index]?.key ?? index} aria-hidden cx={point.x} cy={point.y} r={3} fill={lineColor} />
         ))}
       </svg>
       <Box component="table" sx={VISUALLY_HIDDEN}>

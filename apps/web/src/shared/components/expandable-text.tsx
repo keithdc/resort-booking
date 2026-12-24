@@ -7,7 +7,7 @@
 'use client';
 
 import { Box, Button, Typography } from '@mui/material';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 /** Under this many characters the text is short enough to show whole, so there is nothing to expand. */
 const SHORT_TEXT_LENGTH = 220;
@@ -24,11 +24,13 @@ interface ExpandableTextProps {
  */
 export function ExpandableText({ text, lines = 4 }: ExpandableTextProps): React.JSX.Element {
   const [expanded, setExpanded] = useState(false);
+  const textId = useId();
   const expandable = text.length > SHORT_TEXT_LENGTH;
   const clamped = expandable && !expanded;
   return (
     <Box sx={{ mb: 3 }}>
       <Typography
+        id={textId}
         color="text.secondary"
         sx={{
           maxWidth: 720,
@@ -49,6 +51,7 @@ export function ExpandableText({ text, lines = 4 }: ExpandableTextProps): React.
         <Button
           size="small"
           aria-expanded={expanded}
+          aria-controls={textId}
           onClick={(): void => setExpanded((current): boolean => !current)}
           sx={{ display: { xs: 'inline-flex', md: 'none' }, minHeight: 44, px: 0, fontWeight: 700, textDecoration: 'underline' }}
         >

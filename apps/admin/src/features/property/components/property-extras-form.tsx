@@ -9,6 +9,7 @@
 import type { ExtraService, ExtraServiceKind, ExtraServiceWrite } from '@resort-booking/shared-types';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -130,18 +131,18 @@ export function PropertyExtrasForm({ propertyId, initial }: PropertyExtrasFormPr
         Breakfast or a transfer you sell at a set price. Or mark it as “ask us” so the guest can request
         it and you confirm later — the booking is still confirmed.
       </Typography>
-      {error !== null ? <Alert severity="error">{error}</Alert> : null}
+      {error !== null && !open ? <Alert severity="error">{error}</Alert> : null}
       {extras.length === 0 ? <Typography>No extras on this property yet.</Typography> : null}
       {extras.length > 0 ? (
         <TableContainer sx={stickyFirstColumn}>
-<Table size="small">
+<Table size="small" aria-label="Priced extras">
           <TableHead>
             <TableRow>
               <TableCell>Name</TableCell>
               <TableCell>Kind</TableCell>
               <TableCell>Price</TableCell>
               <TableCell>Published</TableCell>
-              <TableCell />
+              <TableCell><Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>Actions</Box></TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -170,7 +171,7 @@ export function PropertyExtrasForm({ propertyId, initial }: PropertyExtrasFormPr
                   </TableCell>
                   <TableCell>{extra.published ? 'Shown' : 'Hidden'}</TableCell>
                   <TableCell align="right" onClick={(event): void => event.stopPropagation()}>
-                    <Button size="small" color="error" onClick={(): void => setConfirmId(extra.id)}>
+                    <Button size="small" color="error" aria-label={`Delete, ${extra.name}`} onClick={(): void => setConfirmId(extra.id)}>
                       Delete
                     </Button>
                   </TableCell>
@@ -195,6 +196,7 @@ export function PropertyExtrasForm({ propertyId, initial }: PropertyExtrasFormPr
         <DialogTitle>{editingId === null ? 'Add extra' : 'Edit extra'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {error !== null && open ? <Alert severity="error">{error}</Alert> : null}
             <TextField
               label="Name"
               value={draft.name}

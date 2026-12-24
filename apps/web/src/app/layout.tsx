@@ -11,6 +11,7 @@ import { Box } from '@mui/material';
 import { AppProviders } from '@/shared/components/app-providers';
 import { SiteFooter } from '@/shared/components/site-footer';
 import { SiteHeader } from '@/shared/components/site-header';
+import { SkipLink } from '@/shared/components/skip-link';
 import { SITE_NAME, siteUrl } from '@/shared/seo/site-url';
 
 /**
@@ -61,8 +62,9 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       <body>
         <AppProviders>
           <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: ['100vh', '100dvh'] }}>
+            <SkipLink />
             <SiteHeader />
-            <Box component="main" id="main-content" sx={{ flexGrow: 1 }}>
+            <Box component="main" id="main-content" tabIndex={-1} sx={{ flexGrow: 1, outline: 'none' }}>
               {children}
             </Box>
             <SiteFooter />

@@ -42,7 +42,7 @@ export function SearchEditSheet({ summary, children }: SearchEditSheetProps): Re
           fullWidth
           onClick={(): void => setOpen(true)}
           aria-haspopup="dialog"
-          startIcon={<TuneIcon />}
+          startIcon={<TuneIcon aria-hidden />}
           sx={{ justifyContent: 'flex-start', minHeight: 52, textAlign: 'left', color: 'text.primary', borderColor: 'divider' }}
         >
           <Box component="span" sx={{ flexGrow: 1 }}>
@@ -58,6 +58,8 @@ export function SearchEditSheet({ summary, children }: SearchEditSheetProps): Re
           onClose={(): void => setOpen(false)}
           slotProps={{
             paper: {
+              role: 'dialog',
+              'aria-modal': true,
               'aria-label': 'Change your search',
               sx: {
                 maxHeight: '92dvh',
@@ -73,7 +75,7 @@ export function SearchEditSheet({ summary, children }: SearchEditSheetProps): Re
               Change your search
             </Typography>
             <IconButton aria-label="Close search" onClick={(): void => setOpen(false)}>
-              <CloseIcon />
+              <CloseIcon aria-hidden />
             </IconButton>
           </Box>
           <Box sx={{ p: 2, pt: 1, overflowY: 'auto' }}>{open ? children : null}</Box>

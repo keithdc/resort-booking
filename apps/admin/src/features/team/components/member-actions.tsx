@@ -60,10 +60,10 @@ export function MemberActions({ member, disabled, onAction }: MemberActionsProps
   const items = actionsFor(member);
   return (
     <>
-      <IconButton aria-label={`Actions for ${member.fullName}`} aria-haspopup="menu" disabled={disabled} onClick={(event): void => setAnchor(event.currentTarget)}>
+      <IconButton aria-label={`Actions for ${member.fullName}`} aria-haspopup="menu" aria-expanded={anchor !== null} aria-controls={anchor !== null ? `member-menu-${member.id}` : undefined} disabled={disabled} onClick={(event): void => setAnchor(event.currentTarget)}>
         <MoreVertIcon />
       </IconButton>
-      <Menu anchorEl={anchor} open={anchor !== null} onClose={(): void => setAnchor(null)}>
+      <Menu id={`member-menu-${member.id}`} anchorEl={anchor} open={anchor !== null} onClose={(): void => setAnchor(null)} slotProps={{ list: { 'aria-label': `Actions for ${member.fullName}` } }}>
         {items.map((item): React.JSX.Element => (
           <MenuItem
             key={item.action}

@@ -4,7 +4,10 @@
  * @dependencies InvitePage
  */
 
+import type { Metadata } from 'next';
 import { InvitePage } from '@/features/registration';
+
+export const metadata: Metadata = { title: 'Accept invitation' };
 
 export const dynamic = 'force-dynamic';
 

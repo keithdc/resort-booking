@@ -148,7 +148,7 @@ export function PropertyDiscountsPanel({ propertyId, houses, today, initialFilte
           {state.error}
         </Alert>
       ) : null}
-      {state.loading ? <Skeleton variant="rounded" height={96} /> : null}
+      {state.loading ? <Skeleton variant="rounded" height={96} role="status" aria-label="Loading discounts" /> : null}
       {!state.loading && state.discounts.length === 0 ? (
         <>
           <Typography>No discounts yet. Add one, for example 10% off bookings of 7 nights or more.</Typography>
@@ -265,6 +265,7 @@ export function PropertyDiscountsPanel({ propertyId, houses, today, initialFilte
                   variant="outlined"
                   size="small"
                   color="error"
+                  aria-label={`Delete, ${discount.label}`}
                   onClick={(event): void => {
                     event.stopPropagation();
                     setDeleteId(discount.id);
@@ -300,7 +301,11 @@ export function PropertyDiscountsPanel({ propertyId, houses, today, initialFilte
                   Shows this offer on the website before guests pick their dates. For a promo code, it also makes the code public.
                 </HelpTip>
               </TableCell>
-              <TableCell />
+              <TableCell>
+                <Box component="span" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+                  Actions
+                </Box>
+              </TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -344,6 +349,7 @@ export function PropertyDiscountsPanel({ propertyId, houses, today, initialFilte
                   <Button
                     size="small"
                     color="error"
+                    aria-label={`Delete, ${discount.label}`}
                     onClick={(event): void => {
                       event.stopPropagation();
                       setDeleteId(discount.id);

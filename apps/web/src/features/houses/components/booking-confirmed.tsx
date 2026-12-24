@@ -19,7 +19,7 @@ interface BookingConfirmedProps {
  */
 export function BookingConfirmed({ confirmation, houseName }: BookingConfirmedProps): React.JSX.Element {
   return (
-    <Stack spacing={2} sx={{ p: 2 }} aria-label="Booking confirmed">
+    <Stack spacing={2} sx={{ p: 2 }} role="region" aria-label="Booking confirmed">
       <Alert severity="success">Your booking is confirmed.</Alert>
       <Typography color="text.secondary">Booking reference</Typography>
       <Typography variant="h4" component="p" sx={{ letterSpacing: 1, overflowWrap: 'anywhere' }}>

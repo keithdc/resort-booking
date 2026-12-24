@@ -64,7 +64,7 @@ export function StaffCancelDialog({ open, reservationId, reference, canManageRef
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           {state.loading ? (
-            <Stack direction="row" spacing={1} alignItems="center" aria-label="Loading cancellation details">
+            <Stack direction="row" spacing={1} alignItems="center" role="status" aria-label="Loading cancellation details">
               <CircularProgress size={18} />
               <Typography color="text.secondary">Checking what has been paid…</Typography>
             </Stack>

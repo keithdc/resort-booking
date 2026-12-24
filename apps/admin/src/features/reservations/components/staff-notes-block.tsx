@@ -127,7 +127,7 @@ export function StaffNotesBlock({ bookingId, onChanged }: StaffNotesBlockProps):
       </Box>
       {loadError !== null ? <Alert severity="error">{loadError}</Alert> : null}
       {notes === null && loadError === null ? (
-        <Stack spacing={1} aria-busy="true" aria-label="Loading notes">
+        <Stack spacing={1} role="status" aria-busy="true" aria-label="Loading notes">
           <Skeleton variant="rounded" height={44} />
         </Stack>
       ) : null}

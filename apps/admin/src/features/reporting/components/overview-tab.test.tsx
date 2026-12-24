@@ -17,7 +17,7 @@ describe('OverviewTab', () => {
 
     expect(screen.getByRole('heading', { name: 'Revenue and occupancy' })).toBeTruthy();
     expect(screen.getByText(/Bars show money from confirmed bookings/)).toBeTruthy();
-    expect(screen.getByRole('img', { name: /Revenue as bars and occupancy as a line/ })).toBeTruthy();
+    expect(screen.getByRole('group', { name: /Revenue as bars and occupancy as a line/ })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'What stands out' })).toBeTruthy();
     expect(screen.getByText(/Revenue is/)).toBeTruthy();
   });

@@ -36,7 +36,7 @@ export function StayPreviewCard({ variant, stay, onClose, onHover }: StayPreview
         src={stay.coverPhotoUrl}
         srcSet={photoSrcSet(stay.coverPhotoUrl)}
         sizes={phone ? '100vw' : '300px'}
-        alt={stay.name}
+        alt=""
         loading="lazy"
         decoding="async"
         sx={{ display: 'block', objectFit: 'cover', width: '100%', height }}
@@ -68,6 +68,8 @@ export function StayPreviewCard({ variant, stay, onClose, onHover }: StayPreview
         onClose={onClose}
         slotProps={{
           paper: {
+            role: 'dialog',
+            'aria-modal': true,
             'aria-label': `${stay.name} preview`,
             sx: { maxHeight: '92dvh', borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden', pb: 'env(safe-area-inset-bottom)' },
           },
@@ -124,7 +126,7 @@ function CloseButton({ onClose }: { onClose: () => void }): React.JSX.Element {
         component="span"
         sx={{ display: 'grid', placeItems: 'center', width: 30, height: 30, borderRadius: '50%', bgcolor: 'background.paper', boxShadow: 1, color: 'text.primary' }}
       >
-        <CloseIcon sx={{ fontSize: 18 }} />
+        <CloseIcon aria-hidden sx={{ fontSize: 18 }} />
       </Box>
     </IconButton>
   );

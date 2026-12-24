@@ -82,13 +82,14 @@ export function PropertyWorkspace({
           scrollButtons="auto"
           aria-label="Property sections"
         >
-          <Tab value="place" icon={<MapOutlinedIcon />} iconPosition="start" label="1. Place & map" />
-          <Tab value="houses" icon={<BedOutlinedIcon />} iconPosition="start" label="2. Stays" />
-          <Tab value="extras" icon={<ExtensionOutlinedIcon />} iconPosition="start" label="3. Guest extras" />
-          <Tab value="cancel" icon={<GavelOutlinedIcon />} iconPosition="start" label="4. If they cancel" />
-          <Tab value="discounts" icon={<LocalOfferOutlinedIcon />} iconPosition="start" label="5. Discounts" />
+          <Tab value="place" id="property-tab-place" aria-controls="property-panel" icon={<MapOutlinedIcon />} iconPosition="start" label="1. Place & map" />
+          <Tab value="houses" id="property-tab-houses" aria-controls="property-panel" icon={<BedOutlinedIcon />} iconPosition="start" label="2. Stays" />
+          <Tab value="extras" id="property-tab-extras" aria-controls="property-panel" icon={<ExtensionOutlinedIcon />} iconPosition="start" label="3. Guest extras" />
+          <Tab value="cancel" id="property-tab-cancel" aria-controls="property-panel" icon={<GavelOutlinedIcon />} iconPosition="start" label="4. If they cancel" />
+          <Tab value="discounts" id="property-tab-discounts" aria-controls="property-panel" icon={<LocalOfferOutlinedIcon />} iconPosition="start" label="5. Discounts" />
         </Tabs>
       </Paper>
+      <Box role="tabpanel" id="property-panel" aria-labelledby={`property-tab-${tab}`}>
       {tab === 'place' ? <PropertyListingForm property={property} /> : null}
       {tab === 'houses' ? <PropertyHousesForm propertyId={property.id} initial={houses} /> : null}
       {tab === 'extras' ? (
@@ -96,6 +97,7 @@ export function PropertyWorkspace({
       ) : null}
       {tab === 'cancel' ? <PropertyRefundsForm propertyId={property.id} initial={config} /> : null}
       {tab === 'discounts' ? <PropertyDiscountsPanel propertyId={property.id} houses={houses} /> : null}
+      </Box>
     </Box>
   );
 }

@@ -25,7 +25,7 @@ interface RebookPaymentPanelProps {
 export function RebookPaymentPanel({ payment, working, onPay, onDecline }: RebookPaymentPanelProps): React.JSX.Element {
   const amount = formatCents(payment.amountCents, payment.currencyCode);
   return (
-    <Stack spacing={1.5} aria-label="Payment for the date change">
+    <Stack spacing={1.5} role="group" aria-label="Payment for the date change">
       {payment.simulated ? (
         <Alert severity="info">Test mode: no real money moves. Use the buttons below to simulate the payment.</Alert>
       ) : null}

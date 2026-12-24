@@ -160,10 +160,11 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         />
       ) : null}
       {form.tiers.map((tier, index): React.JSX.Element => (
-        <Stack key={index} direction="row" spacing={2}>
+        <Stack key={index} direction="row" spacing={2} role="group" aria-label={`Refund tier ${index + 1}`}>
           <TextField
             label="Days before check-in"
             type="number"
+            slotProps={{ htmlInput: { min: 0, inputMode: 'numeric' } }}
             value={tier.minDaysBeforeCheckIn}
             onChange={(event): void => {
               const next = event.target.value;
@@ -178,6 +179,7 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
           <TextField
             label="Refund %"
             type="number"
+            slotProps={{ htmlInput: { min: 0, max: 100, inputMode: 'numeric' } }}
             value={tier.refundPercent}
             onChange={(event): void => {
               const next = event.target.value;
@@ -190,6 +192,7 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
             }}
           />
           <Button
+            aria-label={`Remove tier ${index + 1}`}
             onClick={(): void => {
               setForm((current): FormState => ({
                 ...current,

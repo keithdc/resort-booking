@@ -95,7 +95,7 @@ export function InvitePage(): React.JSX.Element {
   if (preview.state === 'loading') {
     return (
       <AuthLayout icon={icon} title="Your invitation">
-        <Stack spacing={2} aria-busy="true" aria-label="Loading invitation">
+        <Stack spacing={2} role="status" aria-busy="true" aria-label="Loading invitation">
           <Skeleton variant="rounded" height={72} />
           <Skeleton variant="rounded" height={56} />
         </Stack>

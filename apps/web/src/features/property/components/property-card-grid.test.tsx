@@ -61,7 +61,7 @@ describe('PropertyCardGrid', () => {
       />,
     );
 
-    expect(screen.getAllByRole('img')).toHaveLength(1);
+    expect(document.querySelectorAll('img')).toHaveLength(1);
     expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 

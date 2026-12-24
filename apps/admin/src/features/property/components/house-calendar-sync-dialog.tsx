@@ -105,7 +105,7 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
               <li>Booking.com does not offer calendar links for every property: if you cannot find the option there, it is not available for that property.</li>
             </Box>
             {state.sync === null && state.loading ? (
-              <Skeleton variant="rounded" height={86} aria-label="Loading calendar links" />
+              <Skeleton variant="rounded" height={86} role="status" aria-label="Loading calendar links" />
             ) : state.sync !== null && state.sync.links.length === 0 ? (
               <Typography color="text.secondary" sx={{ mb: 1 }}>
                 No links yet.
@@ -140,20 +140,20 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
                       {isAdmin ? (
                         <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
                           {link.enabled ? (
-                            <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <SyncOutlinedIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => void state.check(link.id)}>
+                            <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <SyncOutlinedIcon fontSize="small" />} disabled={state.working !== null} aria-label={`Check now, ${link.label}`} onClick={(): void => void state.check(link.id)}>
                               Check now
                             </Button>
                           ) : (
-                            <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <PlayArrowOutlinedIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => void state.resume(link.id)}>
+                            <Button size="small" startIcon={busy ? <CircularProgress size={14} /> : <PlayArrowOutlinedIcon fontSize="small" />} disabled={state.working !== null} aria-label={`Resume, ${link.label}`} onClick={(): void => void state.resume(link.id)}>
                               Resume
                             </Button>
                           )}
                           {link.enabled ? (
-                            <Button size="small" startIcon={<PauseCircleOutlineIcon fontSize="small" />} disabled={state.working !== null} onClick={(): void => setPausing(link)}>
+                            <Button size="small" startIcon={<PauseCircleOutlineIcon fontSize="small" />} disabled={state.working !== null} aria-label={`Pause, ${link.label}`} onClick={(): void => setPausing(link)}>
                               Pause
                             </Button>
                           ) : null}
-                          <Button size="small" color="error" disabled={state.working !== null} onClick={(): void => setRemoving(link)}>
+                          <Button size="small" color="error" disabled={state.working !== null} aria-label={`Remove, ${link.label}`} onClick={(): void => setRemoving(link)}>
                             Remove
                           </Button>
                         </Stack>
@@ -214,7 +214,7 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
                 which nights are taken: never names or prices. Nights that came from one site are not passed on to another site. Other sites may take several hours to read it.
               </Typography>
               {feed === null ? (
-                state.loading ? <Skeleton variant="rounded" height={40} /> : null
+                state.loading ? <Skeleton variant="rounded" height={40} role="status" aria-label="Loading our calendar link" /> : null
               ) : (
                 <Stack spacing={1}>
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
@@ -222,6 +222,9 @@ export function HouseCalendarSyncDialog({ open, house, onClose }: HouseCalendarS
                     <Button variant="outlined" startIcon={<ContentCopyOutlinedIcon fontSize="small" />} onClick={copy} sx={{ flexShrink: 0 }}>
                       {copied === 'ok' ? 'Copied' : 'Copy'}
                     </Button>
+                    <Box role="status" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>
+                      {copied === 'ok' ? 'Link copied' : ''}
+                    </Box>
                   </Stack>
                   {feed.url === null ? (
                     <Alert severity="info">

@@ -24,7 +24,7 @@ export function StayBlock({ title, icon, tone = 'primary', children }: StayBlock
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', overflow: 'hidden', minWidth: 0 }}>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ px: 2, py: 1.5, bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider' }}>
         {icon !== undefined ? <IconChip icon={icon} tone={tone} size={32} /> : null}
-        <Typography variant="subtitle2">{title}</Typography>
+        <Typography variant="subtitle2" component="h3">{title}</Typography>
       </Stack>
       <Stack spacing={1.5} sx={{ p: 2 }}>
         {children}

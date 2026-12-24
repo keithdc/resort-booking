@@ -54,7 +54,7 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
             </Typography>
           </Box>
           <Box>
-            <Typography variant="overline" sx={{ opacity: 0.8 }}>
+            <Typography variant="overline" component="h2" sx={{ display: 'block', opacity: 0.8 }}>
               Stay
             </Typography>
             <Stack spacing={{ xs: 0, md: 1.25 }} sx={{ mt: 1.5 }}>
@@ -75,7 +75,7 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
             </Stack>
           </Box>
           <Box>
-            <Typography variant="overline" sx={{ opacity: 0.8 }}>
+            <Typography variant="overline" component="h2" sx={{ display: 'block', opacity: 0.8 }}>
               Destinations
             </Typography>
             <Stack spacing={{ xs: 0, md: 1.25 }} sx={{ mt: 1.5 }}>
@@ -101,7 +101,7 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
             </Stack>
           </Box>
           <Box>
-            <Typography variant="overline" sx={{ opacity: 0.8 }}>
+            <Typography variant="overline" component="h2" sx={{ display: 'block', opacity: 0.8 }}>
               Talk to us
             </Typography>
             {contact === null ? (

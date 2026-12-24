@@ -18,6 +18,7 @@ import { useIdleLogout } from '@/shared/hooks/use-idle-logout';
 import { clearLastActive } from '@/shared/services/activity-clock';
 import { clearStaffSession } from '@/shared/services/api-client';
 import { isBarePath } from '@/shared/utils/public-paths';
+import { SkipLink } from './skip-link';
 import { SIDEBAR_RAIL_WIDTH, SIDEBAR_WIDTH, StaffSidebar } from './staff-sidebar';
 
 /** Height of the phone top bar, in px (the page area is pushed down by the same amount). */
@@ -69,6 +70,7 @@ export function StaffShell({ children }: StaffShellProps): React.JSX.Element {
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+      <SkipLink />
       <AppBar
         position="fixed"
         elevation={0}
@@ -148,7 +150,10 @@ export function StaffShell({ children }: StaffShellProps): React.JSX.Element {
 
       <Box
         component="main"
+        id="main-content"
+        tabIndex={-1}
         sx={{
+          outline: 'none',
           flexGrow: 1,
           minWidth: 0,
           overflowX: 'auto',

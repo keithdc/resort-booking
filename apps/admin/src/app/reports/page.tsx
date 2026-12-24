@@ -4,7 +4,10 @@
  * @dependencies ReportsPage
  */
 
+import type { Metadata } from 'next';
 import { ReportsPage } from '@/features/reporting';
+
+export const metadata: Metadata = { title: 'Reports' };
 
 export const dynamic = 'force-dynamic';
 

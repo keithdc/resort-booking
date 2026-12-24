@@ -32,7 +32,7 @@ export function RecoveryCodesPanel({ codes, onDone }: RecoveryCodesPanelProps): 
   };
 
   return (
-    <Stack spacing={2} aria-label="Recovery codes">
+    <Stack spacing={2} role="group" aria-label="Recovery codes">
       <Alert severity="warning">
         Save these recovery codes now. Each works once if you lose your phone, and they will not be shown again.
       </Alert>

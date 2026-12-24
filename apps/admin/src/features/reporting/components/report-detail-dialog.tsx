@@ -58,7 +58,7 @@ export function ReportDetailDialog({ detail, onClose }: ReportDetailDialogProps)
               <Typography color="text.secondary">No bookings here. Try a longer period.</Typography>
             ) : (
               <TableContainer sx={stickyFirstColumn}>
-              <Table size="small">
+              <Table size="small" aria-label={`Bookings: ${detail.title}`}>
                 <TableHead>
                   <TableRow>
                     <TableCell>Guest</TableCell>

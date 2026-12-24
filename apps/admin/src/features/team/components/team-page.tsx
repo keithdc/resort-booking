@@ -93,7 +93,7 @@ export function TeamPage(): React.JSX.Element {
       {error !== null ? <Alert severity="error" sx={{ mb: 3 }} action={<Button color="inherit" size="small" onClick={reload}>Try again</Button>}>{error}</Alert> : null}
       {overview === null ? (
         loading ? (
-          <Stack spacing={3} aria-busy="true" aria-label="Loading team">
+          <Stack spacing={3} aria-busy="true" role="status" aria-label="Loading team">
             <Skeleton variant="rounded" height={220} />
             <Skeleton variant="rounded" height={120} />
           </Stack>

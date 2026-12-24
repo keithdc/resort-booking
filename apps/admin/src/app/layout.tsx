@@ -11,7 +11,8 @@ import { AppProviders } from '@/shared/components/app-providers';
 import { StaffShell } from '@/shared/components/staff-shell';
 
 export const metadata: Metadata = {
-  title: 'Resort booking admin',
+  // Each page sets its own title (WCAG 2.4.2); the template appends the app name.
+  title: { default: 'Resort booking admin', template: '%s · Resort booking admin' },
 };
 
 // viewport-fit=cover lets the layout use env(safe-area-inset-*) on notched phones.

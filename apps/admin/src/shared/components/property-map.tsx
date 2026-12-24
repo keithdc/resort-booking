@@ -56,7 +56,7 @@ export function PropertyMap({
           onPinChange={onPinChange}
         />
       ) : (
-        <Box sx={{ p: 2, color: 'text.secondary' }}>Loading map…</Box>
+        <Box role="status" sx={{ p: 2, color: 'text.secondary' }}>Loading map…</Box>
       )}
     </Box>
   );

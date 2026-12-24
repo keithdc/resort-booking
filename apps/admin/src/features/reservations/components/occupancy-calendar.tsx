@@ -94,7 +94,7 @@ export function OccupancyCalendar({ properties }: OccupancyCalendarProps): React
     setOpenStayId(null);
     if (compact) {
       // The panel sits below a tall grid on a phone: bring it into view after a tap.
-      panelRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      panelRef.current?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true ? 'auto' : 'smooth', block: 'start' });
     }
   };
 
@@ -161,7 +161,7 @@ export function OccupancyCalendar({ properties }: OccupancyCalendarProps): React
       <CalendarLegend />
       {error !== null ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
       {loading ? (
-        <Skeleton variant="rounded" height={420} aria-label="Loading calendar" />
+        <Skeleton variant="rounded" height={420} role="status" aria-label="Loading calendar" />
       ) : (
         <CalendarGrid
           year={month.year}
@@ -185,7 +185,7 @@ export function OccupancyCalendar({ properties }: OccupancyCalendarProps): React
         onCreated={bookingCreated}
       />
       <Snackbar open={created !== null} autoHideDuration={8000} onClose={(): void => setCreated(null)}>
-        <Alert severity="success" onClose={(): void => setCreated(null)}>
+        <Alert severity="success" role="status" onClose={(): void => setCreated(null)}>
           {created}
         </Alert>
       </Snackbar>
