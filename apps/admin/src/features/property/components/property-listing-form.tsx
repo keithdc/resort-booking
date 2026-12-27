@@ -61,6 +61,9 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
   const router = useRouter();
   const isCreate = property === null;
   const [form, setForm] = useState<FormState>(() => initialState(property));
+  // What "Discard changes" goes back to: the saved place (or the empty form), moved forward on every save.
+  const [baseline, setBaseline] = useState<FormState>(() => initialState(property));
+  const changed = JSON.stringify(form) !== JSON.stringify(baseline);
   const [pinReady, setPinReady] = useState(property !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +139,19 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
       .filter((row): boolean => row.url !== ''),
   });
 
+  const onDiscard = (): void => {
+    // A pending street lookup must not move the pin after the form was put back.
+    reverseGenRef.current += 1;
+    if (reverseTimerRef.current !== null) {
+      window.clearTimeout(reverseTimerRef.current);
+      reverseTimerRef.current = null;
+    }
+    setForm(baseline);
+    setPinReady(property !== null);
+    setError(null);
+    setLookupHint(null);
+  };
+
   const onSubmit = async (): Promise<void> => {
     if (!pinReady) {
       setError('Search the street (or tap the map) so guests see the right pin.');
@@ -152,6 +168,7 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
         return;
       }
       await updateStaffProperty(property.id, payload);
+      setBaseline(form);
       setSaved(true);
       router.refresh();
     } catch (err: unknown) {
@@ -350,14 +367,20 @@ export function PropertyListingForm({ property }: PropertyListingFormProps): Rea
             </Stack>
           </CardContent>
         </Card>
-        <Button
-          variant="contained"
-          size="large"
-          disabled={pending || !isValidPhone(form.phone) || !isValidEmail(form.email)}
-          onClick={(): void => void onSubmit()}
-        >
-          {pending ? 'Saving…' : isCreate ? 'Create this place' : 'Save place'}
-        </Button>
+        <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1.5}>
+          <Button variant="outlined" size="large" disabled={pending || !changed} onClick={onDiscard}>
+            Discard changes
+          </Button>
+          <Button
+            variant="contained"
+            size="large"
+            sx={{ flexGrow: 1 }}
+            disabled={pending || !isValidPhone(form.phone) || !isValidEmail(form.email)}
+            onClick={(): void => void onSubmit()}
+          >
+            {pending ? 'Saving…' : isCreate ? 'Create this place' : 'Save place'}
+          </Button>
+        </Stack>
       </Stack>
       <Snackbar open={saved} autoHideDuration={3000} onClose={(): void => setSaved(false)}>
         <Alert severity="success" onClose={(): void => setSaved(false)}>

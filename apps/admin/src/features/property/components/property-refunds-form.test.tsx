@@ -41,6 +41,29 @@ describe('PropertyRefundsForm', () => {
     expect(screen.getByText(/starts with no refund when a guest cancels/)).toBeTruthy();
   });
 
+  it('says changing dates is not ready, and cannot be switched on; a property already on can switch it off', () => {
+    const { unmount } = render(<PropertyRefundsForm propertyId="p1" initial={NEW_PROPERTY} />);
+    expect(screen.getByText(/Changing dates is not ready yet/)).toBeTruthy();
+    const off = screen.getByRole('switch', { name: /Guests can rebook dates/ });
+    expect((off as HTMLInputElement).disabled).toBe(true);
+    unmount();
+    render(<PropertyRefundsForm propertyId="p1" initial={{ ...NEW_PROPERTY, rebookable: true }} />);
+    const on = screen.getByRole('switch', { name: /Guests can rebook dates/ });
+    expect((on as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('discards unsaved edits back to the saved rules, and is off when nothing changed', () => {
+    render(<PropertyRefundsForm propertyId="p1" initial={{ ...NEW_PROPERTY, termsText: 'Saved text' }} />);
+    const discard = screen.getByRole('button', { name: 'Discard changes' });
+    expect((discard as HTMLButtonElement).disabled).toBe(true);
+    const box = screen.getByLabelText(/Your own cancellation terms/);
+    fireEvent.change(box, { target: { value: 'Something else' } });
+    expect((discard as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(discard);
+    expect((box as HTMLTextAreaElement).value).toBe('Saved text');
+    expect((discard as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('does not show the hint for a ladder the owner has set up', () => {
     render(
       <PropertyRefundsForm

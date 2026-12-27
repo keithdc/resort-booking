@@ -7,8 +7,10 @@
 'use client';
 
 import type { CancellationTierWrite, PropertyBookingConfig, RebookFeeType } from '@resort-booking/shared-types';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import {
   Alert,
+  Box,
   Button,
   FormControl,
   FormControlLabel,
@@ -77,17 +79,24 @@ function isDefaultLadder(tiers: readonly TierDraft[]): boolean {
   return tiers.length === 1 && only !== undefined && toNumber(only.minDaysBeforeCheckIn) === 0 && toNumber(only.refundPercent) === 0;
 }
 
+function draftFrom(config: PropertyBookingConfig): FormState {
+  return {
+    rebookable: config.rebookable,
+    rebookFeeType: config.rebookFeeType,
+    rebookFeeValue: String(config.rebookFeeValue),
+    termsText: config.termsText,
+    tiers: config.tiers.map(toDraft),
+  };
+}
+
 /**
  * Per-property refund ladder and rebook flags.
  */
 export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsFormProps): React.JSX.Element {
-  const [form, setForm] = useState<FormState>({
-    rebookable: initial.rebookable,
-    rebookFeeType: initial.rebookFeeType,
-    rebookFeeValue: String(initial.rebookFeeValue),
-    termsText: initial.termsText,
-    tiers: initial.tiers.map(toDraft),
-  });
+  const [form, setForm] = useState<FormState>(() => draftFrom(initial));
+  // What "Discard changes" goes back to: the last saved rules.
+  const [baseline, setBaseline] = useState<FormState>(() => draftFrom(initial));
+  const changed = JSON.stringify(form) !== JSON.stringify(baseline);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -105,13 +114,9 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         termsText: form.termsText,
         tiers: form.tiers.map(toWrite),
       });
-      setForm({
-        rebookable: result.config.rebookable,
-        rebookFeeType: result.config.rebookFeeType,
-        rebookFeeValue: String(result.config.rebookFeeValue),
-        termsText: result.config.termsText,
-        tiers: result.config.tiers.map(toDraft),
-      });
+      const savedDraft = draftFrom(result.config);
+      setForm(savedDraft);
+      setBaseline(savedDraft);
       if (result.invertedWarning) {
         setWarning('A farther-out tier refunds less than a closer one. Check that is intentional.');
       }
@@ -137,10 +142,15 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         </Alert>
       ) : null}
       {warning !== null ? <Alert severity="warning">{warning}</Alert> : null}
+      <Alert severity="error">
+        Changing dates is not ready yet. Guests have no screen to do it, so keep this off: guests cancel and book again.
+      </Alert>
       <FormControlLabel
         control={
           <Switch
             checked={form.rebookable}
+            // Off stays off. A property already switched on can still turn it off.
+            disabled={!form.rebookable}
             onChange={(event): void => {
               setForm((current): FormState => ({ ...current, rebookable: event.target.checked }));
             }}
@@ -151,6 +161,7 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
       <FormControl>
         <InputLabel id="rebook-fee">Rebook fee</InputLabel>
         <Select
+          disabled={!form.rebookable}
           labelId="rebook-fee"
           label="Rebook fee"
           value={form.rebookFeeType}
@@ -257,26 +268,60 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
           does not apply to a booking for specific dates. Add that sentence unless you have been advised otherwise.
         </Alert>
       ) : null}
-      <Stack spacing={1} aria-label="The standard wording" role="group">
-        <Typography variant="body2" color="text.secondary">
-          The standard wording, shown when the box above is empty:
-        </Typography>
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
-          {STANDARD_TERMS}
-        </Typography>
+      <Box
+        role="group"
+        aria-label="The standard wording"
+        sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'background.paper', p: { xs: 2, sm: 2.5 } }}
+      >
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mb: 1.5 }}
+        >
+          <Box>
+            <Typography variant="subtitle2" component="h4" sx={{ fontWeight: 700 }}>
+              The standard wording
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Guests see this when the box above is empty.
+            </Typography>
+          </Box>
+          <Button
+            variant="outlined"
+            size="small"
+            startIcon={<ContentCopyIcon />}
+            sx={{ flexShrink: 0 }}
+            onClick={(): void => {
+              setForm((current): FormState => ({ ...current, termsText: STANDARD_TERMS }));
+            }}
+          >
+            Copy the standard wording into the box
+          </Button>
+        </Stack>
+        <Stack spacing={1.5} sx={{ borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
+          {STANDARD_TERMS.split('\n\n').map((paragraph): React.JSX.Element => (
+            <Typography key={paragraph} variant="body2">
+              {paragraph}
+            </Typography>
+          ))}
+        </Stack>
+      </Box>
+      <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1.5}>
         <Button
-          variant="text"
-          sx={{ alignSelf: 'flex-start' }}
+          variant="outlined"
+          disabled={pending || !changed}
           onClick={(): void => {
-            setForm((current): FormState => ({ ...current, termsText: STANDARD_TERMS }));
+            setForm(baseline);
+            setError(null);
+            setWarning(null);
           }}
         >
-          Copy the standard wording into the box
+          Discard changes
+        </Button>
+        <Button variant="contained" sx={{ flexGrow: 1 }} disabled={pending} onClick={(): void => void onSave()}>
+          {pending ? 'Saving…' : 'Save cancellation rules'}
         </Button>
       </Stack>
-      <Button variant="contained" disabled={pending} onClick={(): void => void onSave()}>
-        {pending ? 'Saving…' : 'Save cancellation rules'}
-      </Button>
       <Snackbar open={saved} autoHideDuration={3000} onClose={(): void => setSaved(false)}>
         <Alert severity="success" onClose={(): void => setSaved(false)}>
           Refunds saved
