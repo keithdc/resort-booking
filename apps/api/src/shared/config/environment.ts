@@ -66,6 +66,16 @@ export function isDevelopment(env: Env): boolean {
   return env.NODE_ENV === 'development';
 }
 
+/** True when the Redis address carries no password and is not TLS (a bad URL is left to the connection to report). */
+function redisIsOpen(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol !== 'rediss:' && parsed.password === '';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Checks the environment without touching the database. Production turns `unsafe` findings into errors;
  * development reports them as warnings. Never includes a secret value in a message.
@@ -83,6 +93,8 @@ export function validateEnvironment(env: Env): EnvironmentReport {
   }
   if (blank(env.REDIS_URL)) {
     errors.push('REDIS_URL is not set.');
+  } else if (production && redisIsOpen(env.REDIS_URL ?? '')) {
+    warnings.push('REDIS_URL has no password and does not use TLS (rediss://): anyone on the network could read or change the rate-limit counters and hold timers. Use a password or a private network only.');
   }
 
   const origins = (env.CORS_ORIGINS ?? '')

@@ -13,7 +13,7 @@ Read this before running anything.
 - **Non-destructive.** Use a throwaway local database. Take a `pg_dump` first or reseed afterwards.
 - **No load or denial-of-service testing.** Rate limits are checked with a small burst (about 20 requests), not a flood.
 - **No real data, no real secrets.** Use seeded test accounts and test keys only.
-- Record every finding in section 9, with the exact request and response.
+- Record every finding in section 10, with the exact request and response.
 
 ## 2. Setup: two builds
 
@@ -48,6 +48,8 @@ Each line has a pass condition. Anything else is a finding.
 - A5. Login and forgot-password are rate limited (small burst). Lockout or delay appears.
 - A6. Password reset and invitation tokens: single use, expire, cannot be guessed (length and randomness), not logged.
 - A7. Two-factor: cannot be skipped by calling later routes directly, codes cannot be brute-forced (limit), the built-in dev key is absent in production mode.
+- A7b. Staff token header: the API reads only `x-staff-token`. Missing, empty, whitespace, very long (10 kB), wrong case of the value, a token in the query string or in `Authorization: Bearer` all return 401 `STAFF_UNAUTHORIZED`, never reach the handler, and never 500. A token from a deleted or disabled account, or one issued before a password change, is refused.
+- A7c. Admin proxy: the browser cannot make the admin server forward a header it chose (`x-staff-token`, `Authorization`, cookies from another site). The proxy builds the API headers from an allow-list (`bff-http.ts`); confirm with a modified request.
 - A8. Cookie flags in production mode: `httpOnly`, `Secure`, `SameSite`. Token never appears in a URL, response body or log.
 - A9. Open sign-up is closed in production mode and with `ALLOW_REGISTRATION=false`.
 - A10. Weak passwords are refused (length rule from the standards).
@@ -79,6 +81,7 @@ Each line has a pass condition. Anything else is a finding.
 - D4. Cancellation and change flows: cancel twice, cancel after check-in, refund more than paid, cancel another guest's booking.
 - D5. Booking state machine: skip steps (confirm without hold, edit a cancelled booking).
 - D6. Hold expiry: held dates are released and cannot be extended by replaying requests.
+- D6b. Stay length: exactly 90 nights is accepted and 91 returns 400 `STAY_TOO_LONG` on search, quote, hold, and the staff booking form. A check-out before check-in returns `INVALID_DATES`. A range of years in search is refused before any database work (watch the database query log: no house or rate query should appear). Check-in more than 800 days ahead returns `CHECK_IN_TOO_FAR` for guests.
 - D7. Availability and calendar: block dates, then book through the public API.
 
 ### E. Transport, headers and configuration
@@ -99,6 +102,17 @@ Each line has a pass condition. Anything else is a finding.
 
 ### G. Availability (light only)
 - G1. Rate limits exist on login, forgot-password, booking lookup and public search (small burst, expect 429).
+- G1b. Real Redis outage (stop the local Redis container, local stack only). Expect all of the following:
+  - Public reads, search, quotes and booking lookups still answer 429 after the limit (counted in the API's memory), and `Retry-After` is present.
+  - No response hangs longer than about 2 seconds (connect timeout 2 s, command timeout 1.5 s); after the first failure the API stops asking Redis for 5 seconds, so later requests are not slower.
+  - Login and two-factor refuse attempts (they fail closed), they do not allow unlimited tries.
+  - The log shows one "counted in memory: Redis unavailable" line per 30 seconds, not one per request.
+  - Start Redis again: counting returns to Redis within a few seconds, with no restart.
+- G1c. Redis outage and holds: create a hold, stop Redis, then complete payment and let the hold expire. Record what the guest sees and what the database says. The no-overlap rule in the database must still prevent a double booking. (Behaviour of the hold timer during an outage has not been tested yet.)
+- G1d. Memory fallback cap: with Redis stopped, send requests from many made-up caller addresses (local only, a few thousand). API memory must stay flat (the counter holds at most 20,000 callers and drops the oldest).
+- G1e. Per-server fallback: with two local API instances and Redis stopped, a caller gets up to the limit on each. Record it; it is expected.
+- G1f. `TRUST_PROXY`: with it unset, a forged `X-Forwarded-For` must not change the caller identity; with it set to the real hop count, it is used. On the deployed host, confirm a guest's real IP is what the limit counts (not the proxy's, not a spoofed one). Do this as a settings check, not an attack.
+- G1g. Across-caller flood: the API has per-caller limits only. Record the result of a small, controlled burst from several local addresses; if the database slows, the "total requests per second" cap and host-level (CDN) blocking are needed.
 - G2. A slow or failing API makes the guest site show a friendly error, not a crash (known: root layout footer fetch has no fallback; see the earlier Vercel "Application error").
 
 ## 5. Order of work
@@ -124,11 +138,24 @@ Fix every Critical and High before go-live. Add a regression test for each fix, 
 - Guards are per controller (`StaffGuard`, `TenantGuard`, `RoleGuard`), not one global guard. A new controller with no guard would be open. The inventory specs are the safety net; test the real routes anyway.
 - The deployed demo runs in development mode (docs/20). It is not a model of production. Do not draw conclusions about production from it.
 - The API sets no HSTS header itself.
+- Staff routes authenticate with the `x-staff-token` header (`StaffGuard`), then `TenantGuard` and `RoleGuard`. Guest routes are public on purpose and rely on rate limits and booking reference + email.
+- Public read routes: 300 per minute per caller; search, quotes and availability have their own browse limit (120 per minute); payments 30 per 10 minutes; callers are grouped by IPv4 address or IPv6 /64.
+- A search or quote for more than 90 nights is refused (`STAY_TOO_LONG`), and search checks this before touching the database.
+- The guest search form skips a request identical to the page already shown, and one still loading. The API itself does not cache or merge identical requests; a version-based cache was considered and left out as more complex than needed.
+- Redis-down limits are per server and held in memory (docs/13, R2-13 follow-up), so with several servers a caller can get a few times the limit during an outage.
 
 ## 8. After this: payments
 
 Run a separate, smaller test once the payment method is chosen (docs/17, docs/19). It covers: webhook signature and replay, idempotency, amount tampering, refund limits, test-mode keys only, and no card data stored. Use the provider's test environment, never live keys.
 
-## 9. Findings log
+## 9. Abuse and denial-of-service resistance (what is in place, what is not)
+
+In place: per-caller limits in Redis, an in-memory fallback when Redis is down, Redis connect and command timeouts and a 5-second pause after a failure, a request body size cap, a Postgres `statement_timeout`, a connection pool timeout, a 90-night stay cap checked before any query, and 429 answers with `Retry-After`.
+
+Not in place (decide, then add a test case above): a cap on total search requests per second across all callers, host-level or CDN flood protection (outside the app), and a Redis password and TLS check (start-up only warns).
+
+Out of scope for this plan: volumetric flood testing. Do not run it from a company or shared account; if it is ever needed, use the hosting provider's own test procedure.
+
+## 10. Findings log
 
 (Empty. No testing has been run yet.)

@@ -86,6 +86,21 @@ export interface HoldCaps {
   perIp: number;
 }
 
+/** The number of nights, or a 400 when check-out is not after check-in or the stay is longer than allowed. */
+function assertStayLength(checkIn: string, checkOut: string): number {
+  const nights = nightsBetween(checkIn, checkOut);
+  if (nights === null) {
+    throw new BadRequestException({ message: 'Check-out must be after check-in', code: 'INVALID_DATES' });
+  }
+  if (nights > MAX_STAY_NIGHTS) {
+    throw new BadRequestException({
+      message: `A stay can be at most ${String(MAX_STAY_NIGHTS)} nights. Please contact us for a longer stay.`,
+      code: 'STAY_TOO_LONG',
+    });
+  }
+  return nights;
+}
+
 @Injectable()
 export class InventoryService {
   public constructor(
@@ -112,16 +127,7 @@ export class InventoryService {
       throw new NotFoundException({ message: 'Stay not found', code: 'HOUSE_NOT_FOUND' });
     }
 
-    const nights = nightsBetween(query.checkIn, query.checkOut);
-    if (nights === null) {
-      throw new BadRequestException({ message: 'Check-out must be after check-in', code: 'INVALID_DATES' });
-    }
-    if (nights > MAX_STAY_NIGHTS) {
-      throw new BadRequestException({
-        message: `A stay can be at most ${String(MAX_STAY_NIGHTS)} nights. Please contact us for a longer stay.`,
-        code: 'STAY_TOO_LONG',
-      });
-    }
+    const nights = assertStayLength(query.checkIn, query.checkOut);
 
     if (query.guestCount > house.capacity) {
       throw new BadRequestException({
@@ -190,6 +196,8 @@ export class InventoryService {
    * Stay search: API decides which houses fit the dates, guests, and calendar.
    */
   public async searchStays(query: SearchQueryDto): Promise<HouseSearchResult[]> {
+    // Before any database work: a range of years is a typo or an attack, and pricing is per night.
+    assertStayLength(query.checkIn, query.checkOut);
     const propertySlug =
       query.propertySlug !== undefined && query.propertySlug.trim() !== ''
         ? query.propertySlug.trim()

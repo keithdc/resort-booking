@@ -208,8 +208,11 @@ describe('InventoryService pricing', () => {
       expect(listForHouses).not.toHaveBeenCalled();
     });
 
-    it('allows exactly the longest stay', async () => {
-      await expect(service.getQuote({ ...query, checkIn: '2027-06-01', checkOut: '2027-09-29' }, true)).resolves.toMatchObject({ nights: 120 });
+    it('allows exactly the longest stay (90 nights) and refuses one night more', async () => {
+      await expect(service.getQuote({ ...query, checkIn: '2027-06-01', checkOut: '2027-08-30' }, true)).resolves.toMatchObject({ nights: 90 });
+      await expect(service.getQuote({ ...query, checkIn: '2027-06-01', checkOut: '2027-08-31' }, true)).rejects.toMatchObject({
+        response: { code: 'STAY_TOO_LONG' },
+      });
     });
 
     it('refuses a guest check-in too far ahead, but not staff looking at old or far bookings', async () => {
@@ -256,6 +259,17 @@ describe('InventoryService pricing', () => {
 
   describe('searchStays', () => {
     const search = { checkIn: '2027-07-10', checkOut: '2027-07-12', guestCount: 2, propertySlug: 'pine-coast' };
+
+    it('refuses a range over 90 nights before it touches the database', async () => {
+      await expect(service.searchStays({ ...search, checkIn: '2027-01-01', checkOut: '2099-12-31' })).rejects.toMatchObject({
+        response: { code: 'STAY_TOO_LONG' },
+      });
+      await expect(service.searchStays({ ...search, checkIn: '2027-07-12', checkOut: '2027-07-10' })).rejects.toMatchObject({
+        response: { code: 'INVALID_DATES' },
+      });
+      expect(listHousesByPropertySlug).not.toHaveBeenCalled();
+      expect(listForHouses).not.toHaveBeenCalled();
+    });
 
     it('loads seasonal periods for all houses in one query and prices each house with its own', async () => {
       listHousesByPropertySlug.mockResolvedValue([summary(HOUSE_A, 4, 18000), summary(HOUSE_B, 4, 24000)]);

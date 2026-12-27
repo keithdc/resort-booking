@@ -22,7 +22,7 @@ export function holdTtlSeconds(paymentMethod: PaymentMethod): number {
 }
 
 /** The longest stay one quote or hold may cover (a longer range is a typo or an attack: pricing is per night). */
-export const MAX_STAY_NIGHTS = 120;
+export const MAX_STAY_NIGHTS = 90;
 
 /** How far ahead of today a guest may book (about two years and a bit: availability is published for 24 months). */
 export const MAX_BOOKING_ADVANCE_DAYS = 800;

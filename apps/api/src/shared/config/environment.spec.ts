@@ -7,7 +7,7 @@ import { assertEnvironment, isDevelopmentMode, isProduction, readIntEnv, resolve
 
 const BASE = {
   DATABASE_URL: 'postgres://app@db/app',
-  REDIS_URL: 'redis://cache:6379',
+  REDIS_URL: 'rediss://:s3cret@cache:6380',
   CORS_ORIGINS: 'https://book.example.com,https://admin.example.com',
   PAYMENT_PROVIDER: 'stripe',
   PAYMENT_WEBHOOK_SECRET: 'whsec_' + 'k'.repeat(30),
@@ -22,6 +22,16 @@ describe('validateEnvironment in production', () => {
 
   it('passes a safe configuration with no findings', () => {
     expect(validateEnvironment(production)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('warns (does not refuse) when Redis has no password and no TLS', () => {
+    const open = validateEnvironment({ ...production, REDIS_URL: 'redis://cache:6379' });
+    expect(open.errors).toEqual([]);
+    expect(open.warnings.join(' ')).toContain('REDIS_URL has no password');
+
+    expect(validateEnvironment({ ...production, REDIS_URL: 'redis://:s3cret@cache:6379' }).warnings).toEqual([]);
+    expect(validateEnvironment({ ...production, REDIS_URL: 'rediss://cache:6380' }).warnings).toEqual([]);
+    expect(JSON.stringify(validateEnvironment({ ...production, REDIS_URL: 'redis://cache:6379' }))).not.toContain('s3cret');
   });
 
   it('requires the database and redis settings', () => {

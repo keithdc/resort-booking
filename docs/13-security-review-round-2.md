@@ -266,7 +266,7 @@ or alerts on refunds `pending` for more than 10 minutes; refuse `markPaid` on a 
 `clientIp` returns `request.ip` untouched (`client-ip.ts:19-21`). The hold cap per IP (5 open holds, migration 026 hash) and the 10-per-10-minutes hold limit, the booking
 lookup limit, the browse limit and registration limits are all keyed by that single address. An IPv6 client controls a /64 (2^64 addresses): it can rotate source addresses,
 so S-06's inventory-denial fix is only effective against IPv4 and single-address abusers. Per-email limits are bypassed with `+tag` addresses, which are different strings.
-Separately, all guest and team limiters skip the check when Redis is down (`rate-limit.ts:74-80`, documented trade-off); login and 2FA fail closed. That includes the per-booking-reference limiter (also a Redis counter): during an outage nothing slows guessing of booking references (still 40 bits plus the email).
+Separately, when Redis is down the guest and team limiters no longer skip the check: they count the same limit in the API's own memory (`local-window.ts`, per server, capped at 20,000 keys, oldest dropped), and the outage is logged at most every 30 seconds. After one failed Redis call the rate-limit path is paused for 5 seconds so requests do not each wait out the 1.5 s command timeout (`redis.service.ts`). Login and 2FA still fail closed. That includes the per-booking-reference limiter (also a Redis counter): during an outage nothing slows guessing of booking references (still 40 bits plus the email).
 
 Fix (S): normalise IPv6 to a /64 prefix (and IPv4-mapped to IPv4) before keying. **Owner decision:** keep guest limiters fail-open, or fail closed for `POST /holds` only (an outage then stops new bookings but stops flooding).
 
@@ -381,7 +381,7 @@ Fix (L): retention job (expired holds 90 days, invites 30 days after use, orphan
 | `http` lines with status 401 on `/staff/login` or `/staff/login/two-factor` | a spike against the weekly norm (credential stuffing), together with `login.failed` and `login.blocked` |
 | `login.blocked` or a 503 `LOGIN_BUSY` / `LOGIN_UNAVAILABLE` | any: someone is locked out, or Redis is down (login fails closed) |
 | `two_factor.secret_unreadable` | any: the 2FA key was changed without `TWO_FACTOR_ENCRYPTION_KEY_PREVIOUS`; staff are locked out of 2FA |
-| `Redis unavailable` / `Geocode limit counted in memory` | any: guest limiters are skipping (fail open) |
+| `check counted in memory: Redis unavailable` / `Geocode limit counted in memory` | any: Redis is down; guest limiters are counting in each server's own memory (limits still apply, but per server) |
 | `Could not write audit row`, `Refund ... could not be reconciled` | any (see docs/14) |
 | `Applied migration`, `edited after they ran`, `Another migration run holds the migration lock` | the second and third: a deploy is stuck or history was edited |
 | `http` lines with `ms` above 2000 on a public route | p95 over a few minutes |
@@ -425,7 +425,7 @@ Still true: no webhook route and no processed-event table; `NestFactory.create(A
 ## 4. Checked and clean (no finding)
 
 Authorization and tenancy: every controller route has `StaffGuard`, `RoleGuard` (fail closed when a route declares no role) and either `@TenantScoped` or a justified `@TenantExempt`; the justifications read correctly (list filtered by `organization_id` in SQL, or session-derived id). Foreign rows answer 404 not 403. `TenantGuard` ids come from params, query and body, and a body list is checked as a set.
-Mass assignment: the global pipe has `whitelist` and `forbidNonWhitelisted`; role and `organizationId` never come from a body (taken from the session). JSON limit 100 kB, URL 2048, `x-request-id` sanitised, error filter hides stack and SQL. Guest availability windows (24 months), stay length (120 nights), advance (800 days), hold lists (20 options), staff lists (200 refunds).
+Mass assignment: the global pipe has `whitelist` and `forbidNonWhitelisted`; role and `organizationId` never come from a body (taken from the session). JSON limit 100 kB, URL 2048, `x-request-id` sanitised, error filter hides stack and SQL. Guest availability windows (24 months), stay length (90 nights), advance (800 days), hold lists (20 options), staff lists (200 refunds).
 Enumeration: login uses a dummy hash and one message; the inactive-account path costs the same; invite preview and accept answer one 404 for unknown, used, revoked and expired; 2FA codes and challenge errors are uniform. Registration returns `EMAIL_TAKEN` by design and is closed in production.
 Token handling: session, invite and challenge tokens are 256-bit random, stored as SHA-256, compared by indexed equality; recovery codes are single use; TOTP compares in constant time and refuses replay; challenges die after 5 failures and are single use.
 Abuse and money: booking lookup needs a 40-bit reference and the email, limited per IP and per reference; cancel locks the booking row and `refunds` has `UNIQUE (inventory_block_id, kind)`, so double cancel and double refund cannot both win; `exclusion constraint inventory_blocks_no_overlap` blocks double booking; payment confirm is `expires_at > now()` inside the transaction; a staff retry is claimed atomically.

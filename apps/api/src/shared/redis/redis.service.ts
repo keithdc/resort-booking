@@ -10,6 +10,12 @@ import Redis from 'ioredis';
 
 const HOLD_PREFIX = 'hold:';
 
+/** How long to wait for a connection and for one command before giving up. */
+const CONNECT_TIMEOUT_MS = 2_000;
+const COMMAND_TIMEOUT_MS = 1_500;
+/** After a failed rate-limit call, stop asking Redis for this long: callers fall back at once instead of each waiting out the timeout. */
+const BREAKER_PAUSE_MS = 5_000;
+
 /** Count and TTL of a rate-limit window. */
 export interface WindowState {
   count: number;
@@ -32,11 +38,17 @@ return { count, ttl }
 @Injectable()
 export class RedisService implements OnModuleDestroy {
   private readonly client: Redis;
+  /** Until this time (ms) rate-limit calls fail at once. 0 = Redis is trusted. */
+  private pausedUntil = 0;
 
   public constructor(config: ConfigService) {
     this.client = new Redis(config.getOrThrow<string>('REDIS_URL'), {
       maxRetriesPerRequest: 1,
       lazyConnect: true,
+      // A Redis that stops answering (rather than refusing) must not hold every request open.
+      connectTimeout: CONNECT_TIMEOUT_MS,
+      commandTimeout: COMMAND_TIMEOUT_MS,
+      retryStrategy: (attempt: number): number => Math.min(attempt * 200, 2_000),
     });
   }
 
@@ -68,9 +80,17 @@ export class RedisService implements OnModuleDestroy {
    * Like hitWindow, atomic, and also says how long until the window resets (for Retry-After).
    */
   public async hitWindowWithTtl(key: string, windowSeconds: number): Promise<WindowState> {
-    await this.ensureConnected();
-    const raw: unknown = await this.client.eval(HIT_WINDOW_SCRIPT, 1, key, String(windowSeconds));
-    return parseWindowState(raw);
+    if (Date.now() < this.pausedUntil) {
+      throw new Error('Redis rate-limit path paused after a failure');
+    }
+    try {
+      await this.ensureConnected();
+      const raw: unknown = await this.client.eval(HIT_WINDOW_SCRIPT, 1, key, String(windowSeconds));
+      return parseWindowState(raw);
+    } catch (error: unknown) {
+      this.pausedUntil = Date.now() + BREAKER_PAUSE_MS;
+      throw error;
+    }
   }
 
   /**

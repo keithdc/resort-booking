@@ -76,7 +76,7 @@ A guest can look up and cancel their own booking without an account. The **booki
 
 - **Reference:** `BK-` plus the first 10 hex characters of the booking id (for example `BK-5185EFFCF7`). The API accepts it in any case, with or without the `BK-`/dash, with spaces. The lookup uses an id **range** so the primary-key index does the work. If the reference matches more than one booking for that email, it is treated as not found.
 - **Privacy:** a wrong reference, a wrong email, an unreadable reference, and an ambiguous reference all return the **same** `404 BOOKING_NOT_FOUND` ("We could not find a booking with that reference and email."), so nobody can tell which half was right. The response never includes phone, email, staff notes, or internal ids beyond the booking id.
-- **Rate limit:** 10 lookups or cancels per minute per IP (shared budget), then `429 LOOKUP_RATE_LIMITED`. If Redis is down the limit is skipped, but the reference and email are still checked.
+- **Rate limit:** 10 lookups or cancels per minute per IP (shared budget), then `429 LOOKUP_RATE_LIMITED`. If Redis is down the same limit is counted in the API's own memory (per server), and the reference and email are still checked.
 
 **The policy is saved with the booking.** When a guest holds dates, the property's current ladder and rebook settings are copied onto the hold (`policy_snapshot`) and travel with it when it becomes a booking. Lookup and cancel always use THAT copy, never today's admin edits. Bookings made before this existed have no copy and use the property's current policy.
 

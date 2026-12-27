@@ -5,6 +5,7 @@
 
 import { HttpException, Logger } from '@nestjs/common';
 import { RateLimitedException } from '../http/rate-limited.exception';
+import { localWindows } from './local-window';
 import { enforceWindowLimit, limitSetting, type RateLimitOptions } from './rate-limit';
 import type { RedisService, WindowState } from './redis.service';
 
@@ -25,6 +26,7 @@ describe('enforceWindowLimit', () => {
 
   beforeEach(() => {
     hitWindowWithTtl.mockReset();
+    localWindows.clear();
     warn.mockReset();
     warn.mockImplementation((): void => undefined);
   });
@@ -70,12 +72,43 @@ describe('enforceWindowLimit', () => {
     expect(hitWindowWithTtl).toHaveBeenCalledWith('ratelimit:test:unknown', 30);
   });
 
-  it('skips the check and warns when Redis fails', async () => {
+  it('counts in memory when Redis fails: still allows up to the limit, then blocks with 429', async () => {
     hitWindowWithTtl.mockRejectedValue(new Error('down'));
 
-    await expect(enforceWindowLimit(redis as RedisService, logger, OPTIONS)).resolves.toBeUndefined();
+    for (let index = 0; index < OPTIONS.limit; index += 1) {
+      await expect(enforceWindowLimit(redis as RedisService, logger, OPTIONS)).resolves.toBeUndefined();
+    }
+    const blocked = enforceWindowLimit(redis as RedisService, logger, OPTIONS);
 
-    expect(warn).toHaveBeenCalledWith('TEST_LIMITED check skipped: Redis unavailable');
+    await expect(blocked).rejects.toMatchObject({ status: 429, response: { code: 'TEST_LIMITED', message: 'Slow down.' } });
+    await expect(blocked).rejects.toBeInstanceOf(RateLimitedException);
+  });
+
+  it('keeps callers apart while Redis is down', async () => {
+    hitWindowWithTtl.mockRejectedValue(new Error('down'));
+    for (let index = 0; index < OPTIONS.limit + 1; index += 1) {
+      await enforceWindowLimit(redis as RedisService, logger, { ...OPTIONS, callerId: '1.1.1.1' }).catch((): void => undefined);
+    }
+
+    await expect(enforceWindowLimit(redis as RedisService, logger, { ...OPTIONS, callerId: '2.2.2.2' })).resolves.toBeUndefined();
+  });
+
+  it('logs the outage once in a while, not once per request', async () => {
+    hitWindowWithTtl.mockRejectedValue(new Error('down'));
+    jest.useFakeTimers().setSystemTime(Date.parse('2030-01-01T00:00:00Z'));
+    try {
+      for (let index = 0; index < 3; index += 1) {
+        await enforceWindowLimit(redis as RedisService, logger, { ...OPTIONS, callerId: `10.0.0.${String(index)}` });
+      }
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith('TEST_LIMITED check counted in memory: Redis unavailable');
+
+      jest.setSystemTime(Date.parse('2030-01-01T00:01:00Z'));
+      await enforceWindowLimit(redis as RedisService, logger, { ...OPTIONS, callerId: '10.0.0.9' });
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
