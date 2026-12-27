@@ -22,3 +22,4 @@ Same instructions as `AGENTS.md`. Full rules:
 - `docs/19-owner-handover.md`
 - `docs/20-staging-deploy.md`
 - `docs/21-accessibility.md`
+- `docs/22-penetration-test-plan.md`
