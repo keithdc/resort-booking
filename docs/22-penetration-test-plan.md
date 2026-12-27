@@ -13,7 +13,7 @@ Read this before running anything.
 - **Non-destructive.** Use a throwaway local database. Take a `pg_dump` first or reseed afterwards.
 - **No load or denial-of-service testing.** Rate limits are checked with a small burst (about 20 requests), not a flood.
 - **No real data, no real secrets.** Use seeded test accounts and test keys only.
-- Record every finding in section 10, with the exact request and response.
+- Record every finding in section 11, with the exact request and response.
 
 ## 2. Setup: two builds
 
@@ -114,7 +114,7 @@ Each line has a pass condition. Anything else is a finding.
 - G1d. Memory fallback cap: with Redis stopped, send requests from many made-up caller addresses (local only, a few thousand). API memory must stay flat (the counter holds at most 20,000 callers and drops the oldest).
 - G1e. Per-server fallback: with two local API instances and Redis stopped, a caller gets up to the limit on each. Record it; it is expected.
 - G1f. `TRUST_PROXY`: with it unset, a forged `X-Forwarded-For` must not change the caller identity; with it set to the real hop count, it is used. On the deployed host, confirm a guest's real IP is what the limit counts (not the proxy's, not a spoofed one). Do this as a settings check, not an attack.
-- G1g. Across-caller flood: the API has per-caller limits only. Record the result of a small, controlled burst from several local addresses; if the database slows, the "total requests per second" cap and host-level (CDN) blocking are needed.
+- G1g. Across-caller flood (local only, small): fire more than 8 different search requests at once (different dates each). Expect some `503 SERVER_BUSY` with `Retry-After: 2`, none hanging, and a hold and a booking made during the burst still succeed. Fire 50 identical searches at once: the database log should show one search query. After the burst, normal requests succeed again with no restart.
 - G2. A slow or failing API makes the guest site show a friendly error, not a crash (known: root layout footer fetch has no fallback; see the earlier Vercel "Application error").
 
 ## 5. Order of work
@@ -152,12 +152,38 @@ Run a separate, smaller test once the payment method is chosen (docs/17, docs/19
 
 ## 9. Abuse and denial-of-service resistance (what is in place, what is not)
 
-In place: per-caller limits in Redis, an in-memory fallback when Redis is down, Redis connect and command timeouts and a 5-second pause after a failure, a request body size cap, a Postgres `statement_timeout`, a connection pool timeout, a 90-night stay cap checked before any query, and 429 answers with `Retry-After`.
+In place: a limit on how many different search, quote and availability queries run at once (`BROWSE_MAX_CONCURRENT`, default 8; the rest get 503 `SERVER_BUSY` with `Retry-After`) and a merge of identical overlapping requests into one query, per-caller limits in Redis, an in-memory fallback when Redis is down, Redis connect and command timeouts and a 5-second pause after a failure, a request body size cap, a Postgres `statement_timeout`, a connection pool timeout, a 90-night stay cap checked before any query, and 429 answers with `Retry-After`.
 
-Not in place (decide, then add a test case above): a cap on total search requests per second across all callers, host-level or CDN flood protection (outside the app), and a Redis password and TLS check (start-up only warns).
+Not in place (decide, then add a test case above): host-level or CDN flood protection (outside the app; Cloudflare in front of the API is the proposal, it needs a custom domain and a correct `TRUST_PROXY` hop count), and a Redis password and TLS check (start-up only warns).
 
 Out of scope for this plan: volumetric flood testing. Do not run it from a company or shared account; if it is ever needed, use the hosting provider's own test procedure.
 
-## 10. Findings log
+## 10. Public route review (code reading, 27 Dec 2026)
+
+Every route marked `@Public()` (37) was read: its controller, what it returns (types in `packages/shared-types`), what limits it, and what gates it in production. This is a desk review, not a test: service internals were not read line by line, and the items under "Test it" are for the pen test.
+
+| Group | Routes | Returns | Protection | Verdict |
+| --- | --- | --- | --- | --- |
+| Browsing | `GET /properties`, `/properties/:slug`, `/houses`, `/houses/:houseSlug`, `/request-options`, `/extras`, `/offers`, `/cancellation-policy` | Published properties and stays; property phone, email and address (intended contact details) | `@PublicRateLimit('read')` 300/min per caller | OK. Confirm the contact fields hold business details, not an owner's private ones (ask the client). |
+| Search and price | `GET /search`, `/quotes`, `/properties/:slug/availability`, `/houses/:houseSlug/availability`, `POST /quotes/promo-check` | Prices, availability (no guest data) | Browse limiter 120/min, promo limiter, 90-night cap checked first | OK. See F-3. |
+| Holds | `POST /holds`, `GET /holds/:id` | A hold, including booker name, email, phone, note and `organizationId` | Hold limiter per IP and per email, open-hold caps, read limit | See F-1. |
+| Payments | `POST /holds/:holdId/payment`, `/holds/:holdId/cancel`, `/payments/:paymentId/mock/complete` | Payment summary; mock result | Payment limiter 30 per 10 min; the mock provider is refused at start-up in production (`ALLOW_MOCK_PAYMENTS`, `payment-provider.factory.ts`) | OK in production. The demo runs in development mode: F-6. |
+| Webhook | `POST /payments/webhooks/:provider` | Nothing useful | Per-IP limit, then signature check on the raw body | OK on paper. Test it in the payments pen test. |
+| Guest booking | `POST /bookings/lookup`, `/cancel`, `/rebook`, `/rebook/availability`, `/rebook/quote` | The guest's own booking: reference, stay, dates, name, totals, extras (no email, phone or payment details) | Reference + email both required; limiter per IP and per reference | OK. Test it: B6. |
+| Staff sign-in and recovery | `POST /staff/login`, `/login/two-factor`, `/logout`, `/password-reset/request|preview|complete`, `/invites/preview|accept`, `/register`, `GET /register/status` | Sessions, challenge tokens, same answer for any address | Login and two-factor limiters (fail closed), reset and team limiters, registration closed by default in production | OK. See F-5. |
+| Machines | `GET /calendar/:file`, `GET /health`, `GET /identity/organization` | Calendar: dates only, entry ids hashed. Health: one boolean. Organization: id and name | Calendar: signed token in the address, 60/min, `noindex`, no referrer. Health: none, by design. | OK. |
+
+Findings from the review (none are exploits found by testing):
+
+- **F-1 (Low).** `GET /holds/:id` needs only the hold id and returns the booker's name, email, phone and note, plus the internal `organizationId`. The id is a random UUID (`gen_random_uuid()`, 122 bits, malformed ids get a 400), so it cannot be guessed, and it acts like a private link. Risk is leakage of the checkout address (history, screenshots, logs). Do: keep `Referrer-Policy` on the web app, never log the full address, and consider dropping `organizationId` from the guest response. Test it: the web app sends no referrer to other sites from checkout.
+- **F-2 (Info).** The payment start and hold cancel routes also act on the hold id alone. Same private-link model as F-1.
+- **F-3 (Low).** `POST /quotes/promo-check` takes an email and answers `PROMO_ALREADY_USED`, so it tells a caller whether that email used a once-per-guest code. The promo limiter slows it down. Accepted trade-off unless the client objects; list it in the findings log if confirmed.
+- **F-4 (Info).** Lookup routes rely on the reference (about 40 bits) plus the email. Since the Redis hardening, an outage no longer removes the per-reference limit (it is counted in memory per server). Test it: G1b.
+- **F-5 (Info).** `POST /staff/logout` is public: it deletes the session of the token it is given and reads nothing. `GET /staff/register/status` answers from configuration only.
+- **F-6 (Medium for the demo only).** The deployed demo runs the API in development mode, so sign-up is open (`/staff/register`) and mock payments confirm without paying. Anyone who finds the demo can create a workspace and book for free. Production mode refuses both. Keep the demo behind its Basic-auth gate or take it down after testing, and never point real data at it.
+
+Not covered by this review and left to testing: error wording and timing on lookup and login (account enumeration, A4, B6), the webhook signature and replay handling (payments pen test), and the service code behind each route.
+
+## 11. Findings log
 
 (Empty. No testing has been run yet.)

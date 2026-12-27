@@ -15,6 +15,7 @@ import {
 import type { Response } from 'express';
 import type { ApiErrorBody } from '@resort-booking/shared-types';
 import { RateLimitedException } from '../http/rate-limited.exception';
+import { ServerBusyException } from '../http/server-busy.exception';
 import type { RequestWithId } from '../http/request-id';
 
 /** The standard error body plus, for server errors, the id support can search the logs for. */
@@ -59,7 +60,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       if (status >= 500 && requestId !== undefined) {
         body.requestId = requestId;
       }
-      if (exception instanceof RateLimitedException) {
+      if (exception instanceof RateLimitedException || exception instanceof ServerBusyException) {
         response.setHeader('Retry-After', String(Math.max(1, Math.ceil(exception.retryAfterSeconds))));
       }
       response.status(status).json(body);

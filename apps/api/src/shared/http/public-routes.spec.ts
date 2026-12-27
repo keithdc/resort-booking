@@ -179,6 +179,24 @@ describe('every route is closed unless its method says @Public()', () => {
     expect(routes.filter((route) => route.classMarked).map((route) => route.key)).toEqual([]);
   });
 
+  it('knows every public /staff route the admin site proxy must let through without a session', () => {
+    // If this fails you added or removed a public /staff route: also update classifyRoute in
+    // apps/admin/src/shared/server/bff-http.ts (and its test), or the admin site answers 401 before the API sees the call.
+    const publicStaff = routes.filter((route) => route.marked && route.key.includes(' /staff/')).map((route) => route.key).sort();
+    expect(publicStaff).toEqual([
+      'GET /staff/register/status',
+      'POST /staff/invites/accept',
+      'POST /staff/invites/preview',
+      'POST /staff/login',
+      'POST /staff/login/two-factor',
+      'POST /staff/logout',
+      'POST /staff/password-reset/complete',
+      'POST /staff/password-reset/preview',
+      'POST /staff/password-reset/request',
+      'POST /staff/register',
+    ]);
+  });
+
   it('lists the same public routes as the rate-limit review above', () => {
     const marked = routes.filter((route) => route.marked).map((route) => route.key).sort();
     expect(marked).toEqual([...publicRoutes().keys()].sort());

@@ -15,11 +15,22 @@ import { fetchProperties } from '@/features/property/services/property-api';
 import { formatAddress } from '@/shared/utils/format-address';
 import { GuestAnchorLink } from './guest-anchor-link';
 
+/** The properties for the footer, or none (and `unavailable`) when the API cannot be reached. */
+async function loadFooterProperties(): Promise<{ properties: PropertySummary[]; unavailable: boolean }> {
+  try {
+    return { properties: await fetchProperties(), unavailable: false };
+  } catch {
+    return { properties: [], unavailable: true };
+  }
+}
+
 /**
  * Hospitality footer: destinations, search, and contact. No marketplace links.
  */
 export async function SiteFooter(): Promise<React.JSX.Element> {
-  const properties = await fetchProperties();
+  // The footer sits in the layout of every page: if the API is asleep or down, the page must still open (without the
+  // destination links and the contact block), not turn into "Application error".
+  const { properties, unavailable } = await loadFooterProperties();
   const contact = properties[0] ?? null;
 
   return (
@@ -81,7 +92,7 @@ export async function SiteFooter(): Promise<React.JSX.Element> {
             <Stack spacing={{ xs: 0, md: 1.25 }} sx={{ mt: 1.5 }}>
               {properties.length === 0 ? (
                 <Typography variant="body2" sx={{ opacity: 0.8 }}>
-                  Listings go live when a property is published.
+                  {unavailable ? 'Our properties could not be loaded just now. Please try again in a moment.' : 'Listings go live when a property is published.'}
                 </Typography>
               ) : (
                 properties.map((property: PropertySummary): React.JSX.Element => (

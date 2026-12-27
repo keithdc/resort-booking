@@ -11,6 +11,7 @@ import { PropertyModule } from '../property/property.module';
 import { RatesModule } from '../rates/rates.module';
 import { ReservationsModule } from '../reservations/reservations.module';
 import { AvailabilityService } from './availability.service';
+import { BrowseLoadGuard } from './browse-load-guard';
 import { HoldRateLimiter } from './hold-rate-limiter';
 import { HoldSweeperService } from './hold-sweeper.service';
 import { InventoryController } from './inventory.controller';
@@ -23,7 +24,7 @@ import { StaffBookingLimiter } from './staff-booking-limiter';
 @Module({
   imports: [PropertyModule, RatesModule, DiscountsModule, ReservationsModule, ExtrasModule],
   controllers: [InventoryController],
-  providers: [InventoryService, AvailabilityService, HoldSweeperService, InventoryRepository, PromoRateLimiter, HoldRateLimiter, StaffBookingCreator, StaffBookingLimiter],
+  providers: [InventoryService, AvailabilityService, HoldSweeperService, InventoryRepository, PromoRateLimiter, HoldRateLimiter, BrowseLoadGuard, StaffBookingCreator, StaffBookingLimiter],
   exports: [InventoryService, AvailabilityService, StaffBookingCreator],
 })
 export class InventoryModule {}

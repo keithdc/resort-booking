@@ -132,6 +132,7 @@ After a migration that adds a `report_*` view: run `db:setup-roles` again so the
 - Production also refuses to start if `MIGRATION_DATABASE_URL` is missing, equals the API login, the API login looks like a
   superuser name (`postgres`, `root`, `admin`), a database on another machine is reached without TLS, or start-up
   migrations are on without the owner URL.
+- Browsing limit: `BROWSE_MAX_CONCURRENT` (8) is how many different search, quote and availability queries run at once; more get `503 SERVER_BUSY` with `Retry-After: 2`, and identical overlapping requests share one query (`modules/inventory/browse-load-guard.ts`). Keep it below the pool size.
 - Pool: `DATABASE_POOL_MAX` (10), `DATABASE_CONNECTION_TIMEOUT_MS` (5000), `DATABASE_IDLE_TIMEOUT_MS` (30000),
   `DATABASE_SSL` (`true` verifies the certificate, `no-verify` encrypts only; `sslmode=require` in the URL also works).
   Connections are named `resort-api` in `pg_stat_activity`.

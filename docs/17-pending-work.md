@@ -60,6 +60,7 @@ Not planned, on purpose (owner decision, keep the app easy to use): switching to
 ### 1.5 Quality work
 
 - **Refactoring pass:** low priority. Only do it when a file gets in the way of a change.
+- **Upgrade Vitest and the Nest CLI:** lowest priority. `npm audit` still lists findings in these dev and build tools (Vitest and its helpers, and `glob`/`minimatch` through the Nest CLI). None ships to a server and `npm run audit:prod` is clean. Do it on its own branch (Vitest first); it needs `--force` and is a breaking upgrade. It becomes urgent only if a production dependency shows a high or critical finding, CI runs untrusted code with secrets, or an auditor asks for zero.
 - **Browser testing of the recent admin screens:** low priority, owner will test over time (`docs/16-manual-test-guide.md` sections 14 and 15).
 - **Least-privilege roles in development:** the helper is built (`npm run db:dev-roles`, dry run by default, `--apply` to do it; `docs/11` explains the steps and the way back). It has not been run on the owner's own development database: the owner switches when ready. It would catch permission mistakes earlier.
 
@@ -185,7 +186,7 @@ Do these in order. Do not announce the site before every box is ticked.
 6. **Content:** real photos and descriptions for every stay, real prices and extras, house rules, check-in instructions, a phone or WhatsApp number guests can reach.
 7. **Calendar:** if Airbnb stays on, the calendar sync (section 1.3a) set up for each stay with the real links and `CALENDAR_SECRET_KEY` and `API_PUBLIC_URL` set; otherwise every existing Airbnb or agency booking blocked by hand. Then a double-check of the next 12 months.
 8. **Test run:** two real bookings made by friends (card and pay at hotel), one cancelled with refund, one date change, each followed through the admin, the reports and the guest emails.
-9. **Security test:** an outside penetration test (`docs/13`), fixes done.
+9. **Security test:** a penetration test of everything except payments first (`docs/22`), fixes done, then the payments test with the chosen payment method. The full regression (accessibility by hand, the whole workflow) runs together with that test, once the hardening is finished.
 10. **Find guests:** the website domain, Google Business Profile, Instagram, an email to past guests who agreed to hear from the property, and a "book direct and save" discount.
 11. **First weeks:** watch the audit log, refunds queue and unpaid-at-hotel report every day.
 

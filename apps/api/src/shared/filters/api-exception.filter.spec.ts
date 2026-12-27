@@ -6,6 +6,7 @@
 import { BadRequestException, HttpException, Logger, NotFoundException } from '@nestjs/common';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { RateLimitedException } from '../http/rate-limited.exception';
+import { ServerBusyException } from '../http/server-busy.exception';
 import { PasswordTooWeakException } from '../validation/password-too-weak.exception';
 import { ApiExceptionFilter } from './api-exception.filter';
 
@@ -111,6 +112,14 @@ describe('ApiExceptionFilter', () => {
     expect(captured.status).toBe(429);
     expect(captured.headers['Retry-After']).toBe('42');
     expect(captured.body).toEqual({ status: 'error', message: 'Slow down', code: 'LOGIN_RATE_LIMITED' });
+  });
+
+  it('sets Retry-After on a busy-server 503, with a plain message and a code', () => {
+    const captured = run(new ServerBusyException(2), { requestId: 'req-abc12345' });
+
+    expect(captured.status).toBe(503);
+    expect(captured.headers['Retry-After']).toBe('2');
+    expect(captured.body).toMatchObject({ status: 'error', code: 'SERVER_BUSY', message: 'The service is busy right now. Please try again in a moment.' });
   });
 
   it('never sets Retry-After below one second', () => {

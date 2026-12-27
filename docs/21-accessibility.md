@@ -46,4 +46,5 @@ Open (do these next, or record in `docs/17`):
 - **axe unit tests** cover only the pieces listed above; the real-browser run above covers the guest pages.
 - **Map pin (admin).** Set by drag or click; the keyboard route is the street search and the latitude/longitude fields. Confirm that is enough.
 - **IBAN/BIC `autocomplete`** left unset on purpose.
+- **Zoom (200%) and narrow width (320px):** tested by the owner, works well (27 Dec 2026).
 - **Manual pass** (section 3) with VoiceOver and keyboard only has not been done. This is the main thing left: automated tools find roughly a third of real problems.

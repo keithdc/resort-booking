@@ -25,6 +25,7 @@ import { QuoteQueryDto } from './dto/quote-query.dto';
 import { SearchQueryDto } from './dto/search-query.dto';
 import { PublicRateLimit } from '../../shared/http/public-rate-limit';
 import { clientIp } from '../../shared/http/client-ip';
+import { BrowseLoadGuard, browseKey } from './browse-load-guard';
 import { HoldRateLimiter } from './hold-rate-limiter';
 import { InventoryService } from './inventory.service';
 import { PromoRateLimiter } from './promo-rate-limiter';
@@ -37,6 +38,7 @@ export class InventoryController {
     private readonly availability: AvailabilityService,
     private readonly promoLimiter: PromoRateLimiter,
     private readonly holdLimiter: HoldRateLimiter,
+    private readonly load: BrowseLoadGuard,
   ) {}
 
   /**
@@ -47,7 +49,7 @@ export class InventoryController {
   public async getQuote(@Query() query: QuoteQueryDto, @Req() request: Request): Promise<ApiOkBody<Quote>> {
     await this.holdLimiter.checkBrowse(clientIp(request));
     await this.promoLimiter.check(clientIp(request), query.promoCode);
-    return { status: 'ok', data: await this.inventory.getQuote(query, true) };
+    return { status: 'ok', data: await this.load.run(browseKey('quote', query), () => this.inventory.getQuote(query, true)) };
   }
 
   /**
@@ -70,7 +72,7 @@ export class InventoryController {
   @Public()
   public async searchStays(@Query() query: SearchQueryDto, @Req() request: Request): Promise<ApiOkBody<HouseSearchResult[]>> {
     await this.holdLimiter.checkBrowse(clientIp(request));
-    return { status: 'ok', data: await this.inventory.searchStays(query) };
+    return { status: 'ok', data: await this.load.run(browseKey('search', query), () => this.inventory.searchStays(query)) };
   }
 
   /**
@@ -85,7 +87,10 @@ export class InventoryController {
     @Req() request: Request,
   ): Promise<ApiOkBody<HouseAvailability>> {
     await this.holdLimiter.checkBrowse(clientIp(request));
-    return { status: 'ok', data: await this.availability.getHouseAvailability(slug, houseSlug, query) };
+    return {
+      status: 'ok',
+      data: await this.load.run(browseKey('house-availability', { slug, houseSlug, ...query }), () => this.availability.getHouseAvailability(slug, houseSlug, query)),
+    };
   }
 
   /**
@@ -99,7 +104,10 @@ export class InventoryController {
     @Req() request: Request,
   ): Promise<ApiOkBody<PropertyAvailability>> {
     await this.holdLimiter.checkBrowse(clientIp(request));
-    return { status: 'ok', data: await this.availability.getPropertyAvailability(slug, query) };
+    return {
+      status: 'ok',
+      data: await this.load.run(browseKey('property-availability', { slug, ...query }), () => this.availability.getPropertyAvailability(slug, query)),
+    };
   }
 
   /**

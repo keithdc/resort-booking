@@ -3,6 +3,8 @@
  * @feature inventory
  */
 
+import { ConfigService } from '@nestjs/config';
+import { BrowseLoadGuard } from './browse-load-guard';
 import { HttpException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Hold, HouseAvailability, HouseSearchResult, PropertyAvailability, Quote } from '@resort-booking/shared-types';
@@ -73,6 +75,8 @@ describe('InventoryController guardrails', () => {
         { provide: InventoryService, useValue: { createHold, assertHoldCapacity, getQuote, assertPromoOpenToGuest, searchStays, getHold: jest.fn() } },
         { provide: AvailabilityService, useValue: { getHouseAvailability, getPropertyAvailability } },
         { provide: PromoRateLimiter, useValue: { check: promoCheck } },
+        { provide: ConfigService, useValue: new ConfigService({}) },
+        BrowseLoadGuard,
         {
           provide: HoldRateLimiter,
           useValue: {
@@ -175,6 +179,21 @@ describe('InventoryController guardrails', () => {
 
       expect(searchStays).not.toHaveBeenCalled();
       expect(getHouseAvailability).not.toHaveBeenCalled();
+    });
+
+    it('runs one database search for identical searches at the same moment, but still counts every caller', async () => {
+      let finish!: (rows: HouseSearchResult[]) => void;
+      searchStays.mockReturnValue(new Promise<HouseSearchResult[]>((done) => { finish = done; }));
+      const query = { checkIn: '2027-07-10', checkOut: '2027-07-12', guestCount: 2 };
+
+      const calls = [controller.searchStays(query, REQUEST), controller.searchStays({ ...query }, REQUEST), controller.searchStays(query, REQUEST)];
+      await new Promise((done) => setImmediate(done));
+      finish([]);
+      const answers = await Promise.all(calls);
+
+      expect(searchStays).toHaveBeenCalledTimes(1);
+      expect(checkBrowse).toHaveBeenCalledTimes(3);
+      expect(answers.map((answer) => answer.status)).toEqual(['ok', 'ok', 'ok']);
     });
   });
 });
