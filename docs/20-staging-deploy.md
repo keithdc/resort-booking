@@ -148,3 +148,15 @@ Any host that runs Docker images works: a small EU VPS running the three contain
 - A deploy workflow in GitHub Actions (today it only tests and scans).
 - Image scanning and pinned base-image digests before production.
 - Deploying to Vercel and Render themselves has not been tried yet: the steps in section 6 are from their documentation, not from a run. Fix this section with whatever turns out to differ.
+
+## Keep the demo awake (test site only): not set up, on hold
+
+Render's free plan puts the API to sleep after 15 minutes without traffic, and the first request afterwards waits up to a minute. The owner decided to hold off on any keep-alive for now (no scheduled job, no notification emails). The site copes meanwhile: the guest footer shows without its property list if the API is asleep or slow (it waits 3 seconds at most).
+
+If it is wanted later:
+
+1. In Render, set the API's **Health Check Path** to `/health` (it restarts an unhealthy instance by itself).
+2. Ask `/health` every 5 minutes from outside, for example with a free HTTPS monitor at UptimeRobot or cron-job.org on `https://<service>.onrender.com/health`. A monitor can be created with no alert contact, so it sends no email.
+3. A scheduled GitHub job is possible but not recommended: GitHub starts scheduled jobs late, a private repository would use up its free minutes (about 8,600 a month at 5-minute intervals against about 2,000 allowed), and failed runs email the person who last edited the schedule.
+
+The free plan gives about 750 instance hours a month: enough for one always-on service, not two. At go-live, move the API and database to a paid always-on plan and keep an outside monitor for alerts only.

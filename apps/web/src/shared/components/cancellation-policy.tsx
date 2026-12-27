@@ -14,6 +14,7 @@ import {
   buildRefundSegments,
   describeRebooking,
   describeRefundHeadline,
+  termsParagraphs,
   type RefundSegment,
 } from '../utils/cancellation-policy';
 
@@ -77,6 +78,7 @@ export function CancellationPolicySection({
   const headline = describeRefundHeadline(policy.tiers, checkIn);
   const segments = buildRefundSegments(policy.tiers, checkIn);
   const hasDates = segments.some((segment): boolean => segment.window !== null);
+  const customTerms = termsParagraphs(policy.termsText);
 
   return (
     <Box component="section" id={anchorId} aria-label="Cancellation and changes" sx={{ mb: embedded ? 0 : 3, scrollMarginTop: 96 }}>
@@ -126,7 +128,7 @@ export function CancellationPolicySection({
         variant="outlined"
         expanded={expanded}
         onChange={(_event, next): void => setExpanded(next)}
-        sx={{ mt: 1, borderRadius: 1, '&::before': { display: 'none' } }}
+        sx={{ mt: 1, borderRadius: 1, borderColor: 'text.disabled', '&::before': { display: 'none' } }}
       >
         <AccordionSummary
           expandIcon={<ExpandMoreIcon />}
@@ -135,17 +137,57 @@ export function CancellationPolicySection({
         >
           <Typography sx={{ fontWeight: 600 }}>Full cancellation terms</Typography>
         </AccordionSummary>
-        <AccordionDetails id="cancellation-terms-content">
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            Days are counted before check-in at 00:00, property local time.
-          </Typography>
-          <Typography sx={{ mb: 1 }}>{describeRebooking(policy, currencyCode)}</Typography>
-          <Typography sx={{ mb: 1 }}>If the property has to cancel, you get 100% of what you paid back.</Typography>
-          <Typography variant="body2" color="text.secondary">
-            You have no 14-day right of withdrawal because this is a booking for specific dates.
-          </Typography>
+        <AccordionDetails id="cancellation-terms-content" sx={{ pt: 0, pb: 2.5, px: { xs: 2, sm: 3 } }}>
+          <Box sx={{ display: 'grid', gap: 2.5 }}>
+            {customTerms.length === 0 ? (
+              <>
+                <TermRow label="Changing dates">{describeRebooking(policy, currencyCode)}</TermRow>
+                <TermRow label="How days are counted">Days are counted before check-in at 00:00, property local time.</TermRow>
+                <TermRow label="If the property cancels">If the property has to cancel, you get 100% of what you paid back.</TermRow>
+                <TermRow label="Right of withdrawal" emphasis>
+                  You have no 14-day right of withdrawal because this is a booking for specific dates.
+                </TermRow>
+              </>
+            ) : (
+              <>
+                {/* Plain, like the owner's paragraphs: a label on this one row alone would look out of place. */}
+                <Typography>{describeRebooking(policy, currencyCode)}</Typography>
+                {/* The property's own wording, as plain text. Line breaks inside a paragraph are kept. */}
+                {customTerms.map((paragraph, index): React.JSX.Element => (
+                  <Typography key={`${String(index)}-${paragraph.slice(0, 20)}`} sx={{ whiteSpace: 'pre-line' }}>
+                    {paragraph}
+                  </Typography>
+                ))}
+              </>
+            )}
+          </Box>
         </AccordionDetails>
       </Accordion>
+    </Box>
+  );
+}
+
+interface TermRowProps {
+  label: string;
+  /** Tints the row so the one term guests must not miss stands out. */
+  emphasis?: boolean;
+  children: string;
+}
+
+/** One term: a short bold label over its sentence, with room around it. */
+function TermRow({ label, emphasis = false, children }: TermRowProps): React.JSX.Element {
+  return (
+    <Box
+      sx={{
+        ...(emphasis
+          ? { borderLeft: 4, borderLeftColor: 'info.main', bgcolor: 'action.hover', borderRadius: 1, px: 2, py: 1.5 }
+          : {}),
+      }}
+    >
+      <Typography variant="subtitle2" component="h4" sx={{ fontWeight: 700, mb: 0.5 }}>
+        {label}
+      </Typography>
+      <Typography>{children}</Typography>
     </Box>
   );
 }
@@ -161,13 +203,14 @@ function SegmentItem({ segment }: SegmentItemProps): React.JSX.Element {
       data-tone={segment.tone}
       sx={{
         px: { xs: 1.5, sm: 2 },
-        py: { xs: 1.25, sm: 2 },
-        minHeight: { sm: 148 },
+        py: { xs: 1, sm: 1.25 },
+        // Tall enough for the period, a date window and the refund; no taller (the cards used to be 148px with empty space).
+        minHeight: { sm: 88 },
         display: 'flex',
         flexDirection: { xs: 'row', sm: 'column' },
         alignItems: { xs: 'center', sm: 'stretch' },
         justifyContent: { xs: 'space-between', sm: 'flex-start' },
-        gap: { xs: 2, sm: 1 },
+        gap: { xs: 2, sm: 0.5 },
         borderRadius: { xs: 0, sm: 1 },
         border: { xs: 0, sm: 1 },
         borderColor: `${segment.tone}.main`,
@@ -191,7 +234,7 @@ function SegmentItem({ segment }: SegmentItemProps): React.JSX.Element {
       </Box>
       {/* The refund sits at the bottom of every card, so the four line up across the row. */}
       <Typography
-        sx={{ fontWeight: 700, color: `${segment.tone}.dark`, mt: { xs: 0, sm: 'auto' }, pt: { xs: 0, sm: 1 }, textAlign: { xs: 'right', sm: 'left' }, flexShrink: 0 }}
+        sx={{ fontWeight: 700, color: `${segment.tone}.dark`, mt: { xs: 0, sm: 'auto' }, pt: { xs: 0, sm: 0.5 }, textAlign: { xs: 'right', sm: 'left' }, flexShrink: 0 }}
       >
         {segment.refund}
       </Typography>

@@ -40,6 +40,7 @@ interface FormState {
   rebookable: boolean;
   rebookFeeType: RebookFeeType;
   rebookFeeValue: string;
+  termsText: string;
   tiers: TierDraft[];
 }
 
@@ -57,6 +58,19 @@ function toWrite(tier: TierDraft): CancellationTierWrite {
   return { minDaysBeforeCheckIn: toNumber(tier.minDaysBeforeCheckIn), refundPercent: toNumber(tier.refundPercent) };
 }
 
+/** The longest cancellation terms text the API accepts. */
+const TERMS_MAX = 1500;
+
+/**
+ * What guests read when no own terms are written. Kept in step with `shared/components/cancellation-policy.tsx` of the
+ * guest site, so the owner can see what "empty" means and copy it as a starting point.
+ */
+const STANDARD_TERMS = [
+  'Days are counted before check-in at 00:00, property local time.',
+  'If the property has to cancel, you get 100% of what you paid back.',
+  'You have no 14-day right of withdrawal because this is a booking for specific dates.',
+].join('\n\n');
+
 /** True when the ladder is the one starting row of a new property: a single catch-all, 0 days before check-in, 0% back. */
 function isDefaultLadder(tiers: readonly TierDraft[]): boolean {
   const [only] = tiers;
@@ -71,6 +85,7 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
     rebookable: initial.rebookable,
     rebookFeeType: initial.rebookFeeType,
     rebookFeeValue: String(initial.rebookFeeValue),
+    termsText: initial.termsText,
     tiers: initial.tiers.map(toDraft),
   });
   const [pending, setPending] = useState(false);
@@ -87,12 +102,14 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
         rebookable: form.rebookable,
         rebookFeeType: form.rebookFeeType,
         rebookFeeValue: Number.parseFloat(form.rebookFeeValue),
+        termsText: form.termsText,
         tiers: form.tiers.map(toWrite),
       });
       setForm({
         rebookable: result.config.rebookable,
         rebookFeeType: result.config.rebookFeeType,
         rebookFeeValue: String(result.config.rebookFeeValue),
+        termsText: result.config.termsText,
         tiers: result.config.tiers.map(toDraft),
       });
       if (result.invertedWarning) {
@@ -215,6 +232,48 @@ export function PropertyRefundsForm({ propertyId, initial }: PropertyRefundsForm
       >
         Add tier
       </Button>
+      <Typography variant="h6" component="h3" sx={{ pt: 1 }}>
+        Full cancellation terms
+      </Typography>
+      <Typography color="text.secondary">
+        The text guests read under the refund steps. Leave it empty to show the standard wording. Plain text only: a blank line
+        starts a new paragraph.
+      </Typography>
+      <TextField
+        label="Your own cancellation terms (optional)"
+        multiline
+        minRows={5}
+        fullWidth
+        value={form.termsText}
+        onChange={(event): void => {
+          setForm((current): FormState => ({ ...current, termsText: event.target.value }));
+        }}
+        slotProps={{ htmlInput: { maxLength: TERMS_MAX } }}
+        helperText={`${String(form.termsText.length)} / ${String(TERMS_MAX)} characters`}
+      />
+      {form.termsText.trim() !== '' && !/withdraw/i.test(form.termsText) ? (
+        <Alert severity="warning">
+          Your wording does not mention the 14-day withdrawal right. EU rules require guests to be told before they pay that it
+          does not apply to a booking for specific dates. Add that sentence unless you have been advised otherwise.
+        </Alert>
+      ) : null}
+      <Stack spacing={1} aria-label="The standard wording" role="group">
+        <Typography variant="body2" color="text.secondary">
+          The standard wording, shown when the box above is empty:
+        </Typography>
+        <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
+          {STANDARD_TERMS}
+        </Typography>
+        <Button
+          variant="text"
+          sx={{ alignSelf: 'flex-start' }}
+          onClick={(): void => {
+            setForm((current): FormState => ({ ...current, termsText: STANDARD_TERMS }));
+          }}
+        >
+          Copy the standard wording into the box
+        </Button>
+      </Stack>
       <Button variant="contained" disabled={pending} onClick={(): void => void onSave()}>
         {pending ? 'Saving…' : 'Save cancellation rules'}
       </Button>

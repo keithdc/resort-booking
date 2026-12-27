@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { buildRefundSegments, describeRebooking, describeRefundHeadline } from './cancellation-policy';
+import { buildRefundSegments, describeRebooking, describeRefundHeadline, termsParagraphs } from './cancellation-policy';
 
 const SAMPLE = [
   { minDaysBeforeCheckIn: 0, refundPercent: 0 },
@@ -232,5 +232,16 @@ describe('describeRebooking', () => {
     const text = describeRebooking({ rebookable: false, rebookFeeType: 'fixed', rebookFeeValue: 50 }, 'EUR');
 
     expect(text).not.toContain('50');
+  });
+});
+
+describe('termsParagraphs', () => {
+  it('gives no paragraphs for an empty or blank text (the standard wording is shown)', () => {
+    expect(termsParagraphs('')).toEqual([]);
+    expect(termsParagraphs('  \n\n \t ')).toEqual([]);
+  });
+
+  it('splits on blank lines, trims each paragraph and keeps single line breaks inside one', () => {
+    expect(termsParagraphs('First.\n\n  Second line one\nSecond line two  \n \n\nThird.')).toEqual(['First.', 'Second line one\nSecond line two', 'Third.']);
   });
 });

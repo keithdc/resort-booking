@@ -45,6 +45,7 @@ const POLICY: CancellationPolicy = {
   rebookable: false,
   rebookFeeType: 'none',
   rebookFeeValue: 0,
+  termsText: '',
 };
 const DATES = { checkIn: '2099-07-10', checkOut: '2099-07-12', nights: '2', guestCount: '2' };
 

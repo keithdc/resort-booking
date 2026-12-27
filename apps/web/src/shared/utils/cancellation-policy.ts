@@ -9,6 +9,17 @@ import { formatDayMonthYear, isRealIsoDate, shiftIsoDate } from './iso-date-text
 import { formatCents } from './money';
 
 /**
+ * The owner's own cancellation terms as paragraphs: split on blank lines, empty ones dropped. An empty text gives no
+ * paragraphs, which means "show the standard wording". Plain text only: the page shows it as text, never as HTML.
+ */
+export function termsParagraphs(termsText: string): string[] {
+  return termsText
+    .split(/\n\s*\n/)
+    .map((paragraph): string => paragraph.trim())
+    .filter((paragraph): boolean => paragraph !== '');
+}
+
+/**
  * One sentence about changing dates: allowed or not, and the fee.
  */
 export function describeRebooking(policy: Pick<CancellationPolicy, 'rebookable' | 'rebookFeeType' | 'rebookFeeValue'>, currencyCode: string): string {

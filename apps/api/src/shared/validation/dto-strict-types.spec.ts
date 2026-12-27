@@ -67,7 +67,7 @@ const PROPERTY = {
 };
 const EXTRA = { name: 'Breakfast', description: 'Bread', kind: 'instant', priceCents: 1200, currencyCode: 'EUR', published: true };
 const OPTION = { name: 'Late check-in', description: 'After 10pm', published: true };
-const CONFIG = { rebookable: true, rebookFeeType: 'fixed', rebookFeeValue: 500, tiers: [{ minDaysBeforeCheckIn: 7, refundPercent: 100 }] };
+const CONFIG = { rebookable: true, rebookFeeType: 'fixed', rebookFeeValue: 500, termsText: '', tiers: [{ minDaysBeforeCheckIn: 7, refundPercent: 100 }] };
 const DISCOUNT = {
   label: 'Long stay',
   effect: { kind: 'percent', percent: 10 },

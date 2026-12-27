@@ -275,6 +275,21 @@ describe('ReservationsRepository scopes every list to one organization', () => {
     expect(query.mock.calls[1]?.[1]).toEqual(['org-1', null]);
   });
 
+  it('reads the owner\'s own cancellation terms with the policy, and an empty text when none was written', async () => {
+    query.mockResolvedValueOnce({
+      rows: [
+        { property_id: 'p1', property_name: 'Alpine', rebookable: false, rebook_fee_type: 'none', rebook_fee_value: '0', terms_text: 'Our own terms.' },
+        { property_id: 'p2', property_name: 'Beach', rebookable: false, rebook_fee_type: 'none', rebook_fee_value: '0', terms_text: '' },
+      ],
+    });
+    query.mockResolvedValueOnce({ rows: [] });
+
+    const configs = await repository.listBookingConfig('org-1');
+
+    expect(String(query.mock.calls[0]?.[0])).toContain("COALESCE(r.terms_text, '') AS terms_text");
+    expect(configs.map((config) => config.termsText)).toEqual(['Our own terms.', '']);
+  });
+
   it('getBookingConfig asks for one property id only (no whole-table read)', async () => {
     await repository.getBookingConfig('p1');
 

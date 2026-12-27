@@ -22,6 +22,7 @@ const NEW_PROPERTY: PropertyBookingConfig = {
   rebookable: false,
   rebookFeeType: 'none',
   rebookFeeValue: 0,
+  termsText: '',
   tiers: [{ id: 't1', propertyId: 'p1', minDaysBeforeCheckIn: 0, refundPercent: 0 }],
 };
 
@@ -68,5 +69,63 @@ describe('PropertyRefundsForm', () => {
     );
     expect(await screen.findByText('Refunds saved')).toBeTruthy();
     expect(screen.queryByText(/farther-out tier refunds less/)).toBeNull();
+  });
+
+  describe('the owner\'s own cancellation terms', () => {
+    const TERMS = 'Our own rules.\n\nWe refund in full if we cancel. The 14-day withdrawal right does not apply.';
+
+    it('shows the saved text, a character count, and what the standard wording is', () => {
+      render(<PropertyRefundsForm propertyId="p1" initial={{ ...NEW_PROPERTY, termsText: TERMS }} />);
+
+      expect((screen.getByLabelText('Your own cancellation terms (optional)') as HTMLTextAreaElement).value).toBe(TERMS);
+      expect(screen.getByText(`${String(TERMS.length)} / 1500 characters`)).toBeTruthy();
+      const standard = screen.getByRole('group', { name: 'The standard wording' });
+      expect(standard.textContent).toContain('no 14-day right of withdrawal');
+    });
+
+    it('starts empty, which means the standard wording, and stops typing at 1500 characters', () => {
+      render(<PropertyRefundsForm propertyId="p1" initial={NEW_PROPERTY} />);
+
+      const box = screen.getByLabelText('Your own cancellation terms (optional)') as HTMLTextAreaElement;
+      expect(box.value).toBe('');
+      expect(box.getAttribute('maxlength')).toBe('1500');
+    });
+
+    it('sends the text with the rest when saving, and shows what the API stored', async () => {
+      api.savePropertyBookingConfig.mockResolvedValue({ config: { ...NEW_PROPERTY, termsText: 'Stored text. Withdrawal right: none.' }, invertedWarning: false });
+      render(<PropertyRefundsForm propertyId="p1" initial={NEW_PROPERTY} />);
+
+      fireEvent.change(screen.getByLabelText('Your own cancellation terms (optional)'), { target: { value: '  Stored text. Withdrawal right: none.  ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save cancellation rules' }));
+
+      await waitFor(() =>
+        expect(api.savePropertyBookingConfig).toHaveBeenCalledWith('p1', expect.objectContaining({ termsText: '  Stored text. Withdrawal right: none.  ' })),
+      );
+      await waitFor(() =>
+        expect((screen.getByLabelText('Your own cancellation terms (optional)') as HTMLTextAreaElement).value).toBe('Stored text. Withdrawal right: none.'),
+      );
+    });
+
+    it('warns when the own wording leaves out the 14-day withdrawal right, and not when it mentions it or is empty', () => {
+      render(<PropertyRefundsForm propertyId="p1" initial={NEW_PROPERTY} />);
+      const box = screen.getByLabelText('Your own cancellation terms (optional)');
+      expect(screen.queryByText(/does not mention the 14-day withdrawal right/)).toBeNull();
+
+      fireEvent.change(box, { target: { value: 'Refunds follow the steps above.' } });
+      expect(screen.getByText(/does not mention the 14-day withdrawal right/)).toBeTruthy();
+
+      fireEvent.change(box, { target: { value: 'No right of withdrawal applies to these dates.' } });
+      expect(screen.queryByText(/does not mention the 14-day withdrawal right/)).toBeNull();
+    });
+
+    it('copies the standard wording into the box as a starting point', () => {
+      render(<PropertyRefundsForm propertyId="p1" initial={NEW_PROPERTY} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy the standard wording into the box' }));
+
+      const value = (screen.getByLabelText('Your own cancellation terms (optional)') as HTMLTextAreaElement).value;
+      expect(value).toContain('Days are counted before check-in at 00:00');
+      expect(value).toContain('You have no 14-day right of withdrawal');
+    });
   });
 });

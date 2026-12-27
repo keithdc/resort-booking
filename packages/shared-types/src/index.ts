@@ -171,6 +171,8 @@ export interface SavePropertyBookingConfigRequest {
   rebookable: boolean;
   rebookFeeType: RebookFeeType;
   rebookFeeValue: number;
+  /** Plain text up to 1500 characters; '' means use the standard wording. */
+  termsText: string;
   tiers: CancellationTierWrite[];
 }
 
@@ -607,6 +609,8 @@ export interface PropertyBookingConfig {
   rebookable: boolean;
   rebookFeeType: RebookFeeType;
   rebookFeeValue: number;
+  /** The owner's own cancellation terms wording, or '' for the standard wording. */
+  termsText: string;
   tiers: CancellationTier[];
 }
 
@@ -1002,6 +1006,8 @@ export interface CancellationPolicy {
   rebookFeeType: RebookFeeType;
   /** Euros for `fixed`, 0 to 100 for `percent`, ignored for `none`. */
   rebookFeeValue: number;
+  /** The owner's own "Full cancellation terms" wording (plain text, paragraphs split by a blank line), or '' for the standard wording. */
+  termsText: string;
 }
 
 // --- Guest self-service: manage and cancel a booking ---

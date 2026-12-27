@@ -19,6 +19,8 @@ export const LIMITS = {
   password: 200,
   description: 4000,
   note: 2000,
+  /** The owner's own cancellation terms shown to guests (about four short paragraphs). */
+  termsText: 1500,
   url: 2000,
   vat: 40,
   iban: 34,

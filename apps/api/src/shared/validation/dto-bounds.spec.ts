@@ -189,10 +189,11 @@ describe('other writes and queries', () => {
     expect(await failing(DiscountWriteDto, { ...discount, maxRedemptions: LIMITS.maxRedemptions + 1 })).toContain('maxRedemptions');
 
     const tier = { minDaysBeforeCheckIn: 7, refundPercent: 100 };
-    const config = { rebookable: false, rebookFeeType: 'none', rebookFeeValue: 0, tiers: [tier] };
+    const config = { rebookable: false, rebookFeeType: 'none', rebookFeeValue: 0, termsText: '', tiers: [tier] };
     expect(await failing(SaveBookingConfigDto, config)).toEqual([]);
     expect(await failing(SaveBookingConfigDto, { ...config, tiers: Array.from({ length: LIMITS.tiers + 1 }, () => tier) })).toContain('tiers');
     expect(await failing(SaveBookingConfigDto, { ...config, rebookFeeValue: LIMITS.maxCents + 1 })).toContain('rebookFeeValue');
+    expect(await failing(SaveBookingConfigDto, { ...config, termsText: long(LIMITS.termsText + 1) })).toContain('termsText');
 
     expect(await failing(StaffCancelDto, { reason: 'goodwill', note: 'Goodwill refund', refundCents: LIMITS.maxCents + 1 })).toContain('refundCents');
     expect(await failing(GeocodeQueryDto, { q: long(LIMITS.searchText + 1) })).toContain('q');

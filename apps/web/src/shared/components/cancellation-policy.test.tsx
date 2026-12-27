@@ -20,6 +20,7 @@ function policy(overrides: Partial<CancellationPolicy> = {}): CancellationPolicy
     rebookable: false,
     rebookFeeType: 'none',
     rebookFeeValue: 0,
+    termsText: '',
     ...overrides,
   };
 }
@@ -133,7 +134,7 @@ describe('CancellationPolicySection', () => {
     expect(section().textContent).toContain('Any time before check-in');
   });
 
-  it('always states the property-cancels refund and the missing 14-day withdrawal right', () => {
+  it('states the property-cancels refund and the missing 14-day withdrawal right in the standard wording', () => {
     render(<CancellationPolicySection policy={policy()} currencyCode="EUR" />);
 
     expect(section().textContent).toContain('If the property has to cancel, you get 100% of what you paid back.');
@@ -144,6 +145,37 @@ describe('CancellationPolicySection', () => {
     render(<CancellationPolicySection policy={policy()} currencyCode="EUR" />);
 
     expect(section().textContent).toContain('counted before check-in at 00:00');
+  });
+
+  it('shows the owner\'s own terms in place of the three standard sentences, after the date-change rule', () => {
+    render(<CancellationPolicySection policy={policy({ termsText: 'Our own rules.\n\nSecond paragraph.\nSame paragraph, next line.' })} currencyCode="EUR" />);
+
+    const text = section().textContent ?? '';
+    expect(text).toContain('Dates cannot be changed after booking.');
+    expect(text).toContain('Our own rules.');
+    expect(text).toContain('Second paragraph.');
+    expect(text).not.toContain('counted before check-in at 00:00, property local time');
+    expect(text).not.toContain('If the property has to cancel, you get 100%');
+    expect(text).not.toContain('14-day right of withdrawal');
+    const paragraphs = within(section()).getAllByText(/Our own rules\.|Second paragraph\./);
+    expect(paragraphs).toHaveLength(2);
+    expect(paragraphs[1]?.textContent).toBe('Second paragraph.\nSame paragraph, next line.');
+    expect(getComputedStyle(paragraphs[1] as HTMLElement).whiteSpace).toBe('pre-line');
+  });
+
+  it('shows the owner\'s text as plain text, never as markup', () => {
+    render(<CancellationPolicySection policy={policy({ termsText: '<img src=x onerror=alert(1)> <b>bold</b> <a href="javascript:alert(1)">link</a>' })} currencyCode="EUR" />);
+
+    expect(section().querySelector('img')).toBeNull();
+    expect(section().querySelector('b')).toBeNull();
+    expect(section().querySelector('a')).toBeNull();
+    expect(section().textContent).toContain('<img src=x onerror=alert(1)> <b>bold</b>');
+  });
+
+  it('falls back to the standard wording for a blank text', () => {
+    render(<CancellationPolicySection policy={policy({ termsText: '   \n\n  ' })} currencyCode="EUR" />);
+
+    expect(section().textContent).toContain('14-day right of withdrawal');
   });
 
   it('does not invent a ladder when the property has none', () => {

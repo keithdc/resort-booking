@@ -332,6 +332,7 @@ export class ReservationsService {
       rebookable: config.rebookable,
       rebookFeeType: config.rebookFeeType,
       rebookFeeValue: config.rebookFeeValue,
+      termsText: config.termsText,
     };
   }
 
@@ -364,6 +365,7 @@ export class ReservationsService {
       input.rebookable,
       input.rebookFeeType,
       input.rebookFeeValue,
+      input.termsText,
       input.tiers,
     );
     return { config, invertedWarning: hasInvertedRefundLadder(input.tiers) };

@@ -118,6 +118,7 @@ interface ConfigRow {
   rebookable: boolean;
   rebook_fee_type: RebookFeeType;
   rebook_fee_value: string;
+  terms_text: string;
 }
 
 interface TierRow {
@@ -327,7 +328,8 @@ export class ReservationsRepository {
       SELECT p.id AS property_id, p.name AS property_name,
         COALESCE(r.rebookable, false) AS rebookable,
         COALESCE(r.rebook_fee_type, 'none') AS rebook_fee_type,
-        COALESCE(r.rebook_fee_value, 0) AS rebook_fee_value
+        COALESCE(r.rebook_fee_value, 0) AS rebook_fee_value,
+        COALESCE(r.terms_text, '') AS terms_text
       FROM properties p
       LEFT JOIN property_rebook_settings r ON r.property_id = p.id
       WHERE ($1::uuid IS NULL OR p.organization_id = $1::uuid)
@@ -352,6 +354,7 @@ export class ReservationsRepository {
       rebookable: row.rebookable,
       rebookFeeType: row.rebook_fee_type,
       rebookFeeValue: Number.parseFloat(row.rebook_fee_value),
+      termsText: row.terms_text,
       tiers: tiers.rows
         .filter((tier: TierRow): boolean => tier.property_id === row.property_id)
         .map(
@@ -374,6 +377,7 @@ export class ReservationsRepository {
     rebookable: boolean,
     rebookFeeType: RebookFeeType,
     rebookFeeValue: number,
+    termsText: string,
     tiers: Array<{ minDaysBeforeCheckIn: number; refundPercent: number }>,
   ): Promise<PropertyBookingConfig> {
     await this.database.withClient(async (client): Promise<void> => {
@@ -382,14 +386,15 @@ export class ReservationsRepository {
         await client.query(
           `
           INSERT INTO property_rebook_settings (
-            property_id, organization_id, rebookable, rebook_fee_type, rebook_fee_value
-          ) VALUES ($1, $2, $3, $4, $5)
+            property_id, organization_id, rebookable, rebook_fee_type, rebook_fee_value, terms_text
+          ) VALUES ($1, $2, $3, $4, $5, $6)
           ON CONFLICT (property_id) DO UPDATE SET
             rebookable = EXCLUDED.rebookable,
             rebook_fee_type = EXCLUDED.rebook_fee_type,
-            rebook_fee_value = EXCLUDED.rebook_fee_value
+            rebook_fee_value = EXCLUDED.rebook_fee_value,
+            terms_text = EXCLUDED.terms_text
           `,
-          [propertyId, organizationId, rebookable, rebookFeeType, rebookFeeValue],
+          [propertyId, organizationId, rebookable, rebookFeeType, rebookFeeValue, termsText],
         );
         await client.query('DELETE FROM cancellation_tiers WHERE property_id = $1', [propertyId]);
         for (const tier of tiers) {

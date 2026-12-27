@@ -20,6 +20,7 @@ const POLICY: CancellationPolicy = {
   rebookable: false,
   rebookFeeType: 'none',
   rebookFeeValue: 0,
+  termsText: '',
 };
 
 function quote(checkIn: string): Quote {

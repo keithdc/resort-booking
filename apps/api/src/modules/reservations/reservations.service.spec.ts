@@ -57,6 +57,7 @@ function config(overrides: Partial<PropertyBookingConfig> = {}): PropertyBooking
     rebookable: true,
     rebookFeeType: 'fixed',
     rebookFeeValue: 25,
+    termsText: '',
     tiers: [
       { id: 't0', propertyId: PROPERTY, minDaysBeforeCheckIn: 0, refundPercent: 0 },
       { id: 't7', propertyId: PROPERTY, minDaysBeforeCheckIn: 7, refundPercent: 100 },
@@ -106,8 +107,16 @@ describe('ReservationsService.getPublicPolicy', () => {
   it('exposes nothing internal: no tier ids, no names, only what a guest needs', async () => {
     const policy = await service.getPublicPolicy('alpine-lake');
 
-    expect(Object.keys(policy).sort()).toEqual(['propertyId', 'rebookFeeType', 'rebookFeeValue', 'rebookable', 'tiers']);
+    expect(Object.keys(policy).sort()).toEqual(['propertyId', 'rebookFeeType', 'rebookFeeValue', 'rebookable', 'termsText', 'tiers']);
     expect(Object.keys(policy.tiers[0] ?? {}).sort()).toEqual(['minDaysBeforeCheckIn', 'refundPercent']);
+  });
+
+  it('returns the owner\'s own terms wording as saved, or an empty text for the standard wording', async () => {
+    expect((await service.getPublicPolicy('alpine-lake')).termsText).toBe('');
+
+    getBookingConfig.mockResolvedValue(config({ termsText: 'Our own terms.\n\nSecond paragraph.' }));
+
+    expect((await service.getPublicPolicy('alpine-lake')).termsText).toBe('Our own terms.\n\nSecond paragraph.');
   });
 
   it('reads the policy of the published property the slug names', async () => {
