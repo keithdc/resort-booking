@@ -15,12 +15,27 @@ import { fetchProperties } from '@/features/property/services/property-api';
 import { formatAddress } from '@/shared/utils/format-address';
 import { GuestAnchorLink } from './guest-anchor-link';
 
-/** The properties for the footer, or none (and `unavailable`) when the API cannot be reached. */
+/** How long the footer waits for the API before it shows itself without the property list. */
+const FOOTER_WAIT_MS = 3000;
+
+/**
+ * The properties for the footer, or none (and `unavailable`) when the API cannot be reached or is too slow (a sleeping
+ * server can take a minute to wake). The request itself is shared with the page (React `cache`): the footer only stops
+ * waiting for it, so a slow API never holds up pages that do not need it.
+ */
 async function loadFooterProperties(): Promise<{ properties: PropertySummary[]; unavailable: boolean }> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return { properties: await fetchProperties(), unavailable: false };
+    const tooSlow = new Promise<never>((_resolve, reject): void => {
+      timer = setTimeout((): void => {
+        reject(new Error('The footer stopped waiting for the API'));
+      }, FOOTER_WAIT_MS);
+    });
+    return { properties: await Promise.race([fetchProperties(), tooSlow]), unavailable: false };
   } catch {
     return { properties: [], unavailable: true };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

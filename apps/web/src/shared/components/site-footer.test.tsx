@@ -56,6 +56,36 @@ describe('SiteFooter', () => {
     expect(screen.getByText('Phone and email appear on each property.')).toBeTruthy();
   });
 
+  it('stops waiting after 3 seconds when the API is slow to wake, and shows the footer without the list', async () => {
+    vi.useFakeTimers();
+    try {
+      api.fetchProperties.mockReturnValue(new Promise<PropertySummary[]>(() => undefined));
+
+      const footer = SiteFooter();
+      await vi.advanceTimersByTimeAsync(2999);
+      let done = false;
+      void footer.then((): void => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      render(await footer);
+
+      expect(screen.getByText('Our properties could not be loaded just now. Please try again in a moment.')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not wait at all when the API answers at once', async () => {
+    api.fetchProperties.mockResolvedValue([PROPERTY]);
+
+    render(await SiteFooter());
+
+    expect(screen.getByRole('link', { name: 'Alpine Lake' })).toBeTruthy();
+  });
+
   it('says listings are coming, not that something failed, when there are simply none', async () => {
     api.fetchProperties.mockResolvedValue([]);
 
