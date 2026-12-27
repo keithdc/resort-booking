@@ -150,6 +150,7 @@ export function parseIcal(text: string, options: ParseOptions): ParseResult {
   const seen = new Set<string>();
   let events = 0;
   let current: Line[] | null = null;
+  let nested = 0;
 
   const finish = (props: Line[]): void => {
     events += 1;
@@ -223,6 +224,7 @@ export function parseIcal(text: string, options: ParseOptions): ParseResult {
     const upper = text.trim().toUpperCase();
     if (upper === 'BEGIN:VEVENT') {
       current = [];
+      nested = 0;
       continue;
     }
     if (upper === 'END:VEVENT') {
@@ -232,7 +234,16 @@ export function parseIcal(text: string, options: ParseOptions): ParseResult {
       current = null;
       continue;
     }
-    if (current !== null) {
+    // A part inside an entry (an alarm) has dates and durations of its own: they say nothing about the stay.
+    if (current !== null && upper.startsWith('BEGIN:')) {
+      nested += 1;
+      continue;
+    }
+    if (current !== null && upper.startsWith('END:')) {
+      nested = Math.max(0, nested - 1);
+      continue;
+    }
+    if (current !== null && nested === 0) {
       const line = parseLine(text);
       if (line !== null && ['UID', 'DTSTART', 'DTEND', 'DURATION', 'STATUS', 'RRULE'].includes(line.name)) {
         current.push(line);

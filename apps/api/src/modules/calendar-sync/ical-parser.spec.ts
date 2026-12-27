@@ -189,6 +189,133 @@ describe('parseIcal: what is left out', () => {
   });
 });
 
+describe('parseIcal: stays that touch, dates at the edges, and parts of the file that are not stays', () => {
+  it('keeps back-to-back stays apart: one guest leaves the day the next arrives', () => {
+    const text = wrap(
+      event('UID:first', 'DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:20270108'),
+      event('UID:second', 'DTSTART;VALUE=DATE:20270108', 'DTEND;VALUE=DATE:20270111'),
+    );
+    const { ranges } = parseIcal(text, OPTIONS);
+    expect(ranges).toEqual([
+      { uid: 'first', start: '2027-01-05', end: '2027-01-08' },
+      { uid: 'second', start: '2027-01-08', end: '2027-01-11' },
+    ]);
+    // The night of the 8th is the second stay's alone: the first ends before it.
+    expect(ranges[0]?.end).toBe(ranges[1]?.start);
+  });
+
+  it('reads stays across a year end and a leap day, and refuses a leap day that does not exist', () => {
+    const text = wrap(
+      event('UID:new-year', 'DTSTART;VALUE=DATE:20271230', 'DTEND;VALUE=DATE:20280103'),
+      event('UID:leap', 'DTSTART;VALUE=DATE:20280228', 'DTEND;VALUE=DATE:20280301'),
+      event('UID:no-leap', 'DTSTART;VALUE=DATE:20270229', 'DTEND;VALUE=DATE:20270301'),
+    );
+    const { ranges, skipped } = parseIcal(text, { ...OPTIONS, maxDaysAhead: 800 });
+    expect(ranges).toEqual([
+      { uid: 'new-year', start: '2027-12-30', end: '2028-01-03' },
+      { uid: 'leap', start: '2028-02-28', end: '2028-03-01' },
+    ]);
+    expect(skipped.invalid).toBe(1);
+  });
+
+  it('applies the booking window to the day: one night inside is kept, a start on the last day is not', () => {
+    // today 2027-01-02 + 10 days = 2027-01-12 is the first day outside the window.
+    const text = wrap(
+      event('UID:inside', 'DTSTART;VALUE=DATE:20270111', 'DTEND;VALUE=DATE:20270115'),
+      event('UID:outside', 'DTSTART;VALUE=DATE:20270112', 'DTEND;VALUE=DATE:20270114'),
+    );
+    const { ranges, skipped } = parseIcal(text, { ...OPTIONS, maxDaysAhead: 10 });
+    expect(ranges).toEqual([{ uid: 'inside', start: '2027-01-11', end: '2027-01-12' }]);
+    expect(skipped.tooFar).toBe(1);
+  });
+
+  it('treats a timed stay that ends exactly at midnight as ending that day', () => {
+    const text = wrap(event('UID:a', 'DTSTART:20270105T150000Z', 'DTEND:20270106T000000Z'));
+    expect(parseIcal(text, OPTIONS).ranges).toEqual([{ uid: 'a', start: '2027-01-05', end: '2027-01-06' }]);
+  });
+
+  it('reads durations of a day, of hours that spill into a second day, and refuses a zero one', () => {
+    const text = wrap(
+      event('UID:day', 'DTSTART;VALUE=DATE:20270105', 'DURATION:PT24H'),
+      event('UID:part', 'DTSTART;VALUE=DATE:20270110', 'DURATION:P1DT12H'),
+      event('UID:zero', 'DTSTART;VALUE=DATE:20270115', 'DURATION:P0D'),
+      event('UID:zero-time', 'DTSTART;VALUE=DATE:20270117', 'DURATION:PT0S'),
+    );
+    const { ranges, skipped } = parseIcal(text, OPTIONS);
+    expect(ranges).toEqual([
+      { uid: 'day', start: '2027-01-05', end: '2027-01-06' },
+      { uid: 'part', start: '2027-01-10', end: '2027-01-12' },
+    ]);
+    expect(skipped.invalid).toBe(2);
+  });
+
+  it('reads a status in any letter case', () => {
+    const text = wrap(
+      event('UID:a', 'DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:20270106', 'STATUS:cancelled'),
+      event('UID:b', 'DTSTART;VALUE=DATE:20270107', 'DTEND;VALUE=DATE:20270108', 'status:Cancelled'),
+    );
+    const { ranges, skipped } = parseIcal(text, OPTIONS);
+    expect(ranges).toEqual([]);
+    expect(skipped.cancelled).toBe(2);
+  });
+
+  it('reads a calendar with old Mac line ends (a bare carriage return)', () => {
+    const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:cr', 'DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:20270107', 'END:VEVENT', 'END:VCALENDAR'].join('\r');
+    expect(parseIcal(text, OPTIONS).ranges).toEqual([{ uid: 'cr', start: '2027-01-05', end: '2027-01-07' }]);
+  });
+
+  it('reads a start whose time zone name is quoted and holds a colon', () => {
+    const text = wrap(event('UID:q', 'DTSTART;TZID="(UTC+01:00) Berlin, Rome":20270105T150000', 'DTEND;TZID="(UTC+01:00) Berlin, Rome":20270108T110000'));
+    expect(parseIcal(text, OPTIONS).ranges).toEqual([{ uid: 'q', start: '2027-01-05', end: '2027-01-08' }]);
+  });
+
+  it('ignores dates that belong to time zone rules, to-dos and free/busy blocks: only events are stays', () => {
+    const text = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VTIMEZONE',
+      'TZID:Europe/Paris',
+      'BEGIN:STANDARD',
+      'DTSTART:19701025T030000',
+      'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+      'END:STANDARD',
+      'END:VTIMEZONE',
+      'BEGIN:VTODO',
+      'UID:todo',
+      'DTSTART;VALUE=DATE:20270105',
+      'DUE;VALUE=DATE:20270107',
+      'END:VTODO',
+      'BEGIN:VFREEBUSY',
+      'DTSTART:20270110T000000Z',
+      'DTEND:20270112T000000Z',
+      'END:VFREEBUSY',
+      'BEGIN:VEVENT',
+      'UID:real',
+      'DTSTART;VALUE=DATE:20270120',
+      'DTEND;VALUE=DATE:20270122',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const { ranges, skipped } = parseIcal(text, OPTIONS);
+    expect(ranges).toEqual([{ uid: 'real', start: '2027-01-20', end: '2027-01-22' }]);
+    expect(skipped).toMatchObject({ invalid: 0, past: 0, recurring: 0 });
+  });
+
+  it('does not let an alarm inside an entry change how long the stay is', () => {
+    const text = wrap(
+      event('UID:alarm', 'DTSTART;VALUE=DATE:20270105', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-P2D', 'DURATION:P9D', 'REPEAT:1', 'END:VALARM'),
+    );
+    expect(parseIcal(text, OPTIONS).ranges).toEqual([{ uid: 'alarm', start: '2027-01-05', end: '2027-01-06' }]);
+  });
+
+  it('ignores a calendar-level entry that has no end, and an end with no value', () => {
+    const text = wrap(event('UID:a', 'DTSTART;VALUE=DATE:20270105', 'DTEND;VALUE=DATE:'), event('UID:b', 'DTSTART;VALUE=DATE:20270108', 'DTEND:'));
+    const { ranges, skipped } = parseIcal(text, OPTIONS);
+    expect(ranges).toEqual([]);
+    expect(skipped.invalid).toBe(2);
+  });
+});
+
 describe('parseIcal: text that is not a calendar', () => {
   it.each([
     ['a web page', '<!doctype html><html><body>Log in to continue</body></html>'],
