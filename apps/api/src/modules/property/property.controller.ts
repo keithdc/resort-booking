@@ -30,6 +30,7 @@ import { RoleGuard } from '../../shared/roles/role.guard';
 import { AllowRoles, RequireRole } from '../../shared/roles/roles.decorator';
 import { TenantGuard } from '../../shared/tenancy/tenant.guard';
 import { TenantExempt, TenantScoped } from '../../shared/tenancy/tenant-scope.decorator';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class PropertyController {
@@ -40,6 +41,7 @@ export class PropertyController {
 
   @Get('properties')
   @PublicRateLimit('read')
+  @Public()
   public async listProperties(): Promise<ApiOkBody<PropertySummary[]>> {
     return { status: 'ok', data: await this.properties.listPublishedProperties() };
   }
@@ -197,18 +199,21 @@ export class PropertyController {
 
   @Get('properties/:slug')
   @PublicRateLimit('read')
+  @Public()
   public async getProperty(@Param('slug') slug: string): Promise<ApiOkBody<PropertyDetail>> {
     return { status: 'ok', data: await this.properties.getPublishedProperty(slug) };
   }
 
   @Get('properties/:slug/houses')
   @PublicRateLimit('read')
+  @Public()
   public async listHouses(@Param('slug') slug: string): Promise<ApiOkBody<HouseSummary[]>> {
     return { status: 'ok', data: await this.properties.listPublishedHouses(slug) };
   }
 
   @Get('properties/:slug/request-options')
   @PublicRateLimit('read')
+  @Public()
   public async listRequestOptions(
     @Param('slug') slug: string,
   ): Promise<ApiOkBody<HouseRequestOption[]>> {
@@ -217,6 +222,7 @@ export class PropertyController {
 
   @Get('properties/:slug/houses/:houseSlug')
   @PublicRateLimit('read')
+  @Public()
   public async getHouse(
     @Param('slug') slug: string,
     @Param('houseSlug') houseSlug: string,

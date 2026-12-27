@@ -48,6 +48,21 @@ describe('StaffGuard', () => {
     expect(staffFromToken).not.toHaveBeenCalled();
   });
 
+  it('refuses a token that is far too long without asking the database', async () => {
+    const { context } = contextWith('a'.repeat(513));
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({ response: { code: 'STAFF_UNAUTHORIZED' } });
+    expect(staffFromToken).not.toHaveBeenCalled();
+  });
+
+  it('does not look the session up again when the global guard already attached the person', async () => {
+    const { context, request } = contextWith('good-token');
+    request.staff = STAFF;
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(staffFromToken).not.toHaveBeenCalled();
+  });
+
   it('refuses an unknown or expired token with the same 401 body', async () => {
     staffFromToken.mockResolvedValue(null);
     const { context } = contextWith('stale');

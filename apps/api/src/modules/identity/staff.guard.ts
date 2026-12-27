@@ -13,6 +13,9 @@ export interface StaffRequest extends Request {
   staff?: StaffAccount;
 }
 
+/** A real token is 64 characters; anything this long is not one and is refused without a lookup. */
+const MAX_TOKEN_LENGTH = 512;
+
 @Injectable()
 export class StaffGuard implements CanActivate {
   public constructor(private readonly identity: IdentityService) {}
@@ -22,8 +25,12 @@ export class StaffGuard implements CanActivate {
    */
   public async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<StaffRequest>();
+    // The global DefaultDenyGuard already checked this request: do not look the session up a second time.
+    if (request.staff !== undefined) {
+      return true;
+    }
     const header = request.header('x-staff-token');
-    if (header === undefined || header === '') {
+    if (header === undefined || header === '' || header.length > MAX_TOKEN_LENGTH) {
       throw new UnauthorizedException({
         message: 'Staff authentication required',
         code: 'STAFF_UNAUTHORIZED',

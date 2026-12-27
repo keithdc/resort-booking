@@ -8,6 +8,7 @@ import { Controller, Get, Param } from '@nestjs/common';
 import type { ApiOkBody, PromotedOffer } from '@resort-booking/shared-types';
 import { PublicRateLimit } from '../../shared/http/public-rate-limit';
 import { OffersService } from './offers.service';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class OffersController {
@@ -18,6 +19,7 @@ export class OffersController {
    */
   @Get('properties/:slug/offers')
   @PublicRateLimit('read')
+  @Public()
   public async list(@Param('slug') slug: string): Promise<ApiOkBody<PromotedOffer[]>> {
     return { status: 'ok', data: await this.offers.listForProperty(slug) };
   }

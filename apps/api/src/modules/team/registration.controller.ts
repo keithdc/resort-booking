@@ -15,6 +15,7 @@ import { PreviewInviteDto } from './dto/preview-invite.dto';
 import { RegisterDto } from './dto/register.dto';
 import { TeamService, type PublicContext } from './team.service';
 import type { InvitePreview, RegistrationStatus } from './team.types';
+import { Public } from '../../shared/http/public.decorator';
 
 function contextOf(request: RequestWithId): PublicContext {
   return { ip: clientIp(request), requestId: request.requestId };
@@ -28,6 +29,7 @@ export class RegistrationController {
    * Can a new workspace be registered here? The admin app hides the "Create an account" link when not.
    */
   @Get('register/status')
+  @Public()
   public status(): ApiOkBody<RegistrationStatus> {
     return { status: 'ok', data: this.team.status() };
   }
@@ -36,6 +38,7 @@ export class RegistrationController {
    * Creates a workspace and its first admin, and signs them in.
    */
   @Post('register')
+  @Public()
   public async register(@Body() body: RegisterDto, @Req() request: RequestWithId): Promise<ApiOkBody<StaffSessionResult>> {
     return { status: 'ok', data: await this.team.register(body, contextOf(request)) };
   }
@@ -45,6 +48,7 @@ export class RegistrationController {
    * header ever sees). The same 404 for an unknown, used, revoked or expired link.
    */
   @Post('invites/preview')
+  @Public()
   public async previewByBody(@Body() body: PreviewInviteDto, @Req() request: RequestWithId): Promise<ApiOkBody<InvitePreview>> {
     return { status: 'ok', data: await this.team.preview(body.token, contextOf(request)) };
   }
@@ -53,6 +57,7 @@ export class RegistrationController {
    * Uses the link: choose a password and sign in.
    */
   @Post('invites/accept')
+  @Public()
   public async accept(@Body() body: AcceptInviteDto, @Req() request: RequestWithId): Promise<ApiOkBody<StaffSessionResult>> {
     return { status: 'ok', data: await this.team.accept(body, contextOf(request)) };
   }

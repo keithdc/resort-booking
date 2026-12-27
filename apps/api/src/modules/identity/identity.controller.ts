@@ -43,6 +43,7 @@ import { StaffGuard, type StaffRequest } from './staff.guard';
 import { PublicRateLimit } from '../../shared/http/public-rate-limit';
 import { CurrentStaff } from '../../shared/tenancy/current-staff.decorator';
 import { TenantExempt } from '../../shared/tenancy/tenant-scope.decorator';
+import { Public } from '../../shared/http/public.decorator';
 
 /** The count out of a revoke-others answer, for the audit row (0 when the answer has another shape). */
 function sessionsEndedOf(result: unknown): number {
@@ -59,6 +60,7 @@ export class IdentityController {
    */
   @Get('identity/organization')
   @PublicRateLimit('read')
+  @Public()
   public async getOrganization(): Promise<ApiOkBody<Organization>> {
     const organization = await this.identity.getOrganization();
     if (organization === null) {
@@ -72,6 +74,7 @@ export class IdentityController {
    * `{ twoFactorRequired: true, challengeToken }` challenge to finish at /staff/login/two-factor.
    */
   @Post('staff/login')
+  @Public()
   public async login(
     @Body() body: StaffLoginDto,
     @Req() request: RequestWithId,
@@ -84,6 +87,7 @@ export class IdentityController {
    * Second login step: the challenge token plus an authenticator or recovery code. Answers the normal session.
    */
   @Post('staff/login/two-factor')
+  @Public()
   public async loginTwoFactor(@Body() body: TwoFactorLoginDto, @Req() request: RequestWithId): Promise<ApiOkBody<StaffSessionResult>> {
     const context = { ip: clientIp(request), requestId: request.requestId, userAgent: request.header('user-agent') };
     return { status: 'ok', data: await this.identity.completeTwoFactorLogin(body.challengeToken, body.code, context) };
@@ -93,6 +97,7 @@ export class IdentityController {
    * Drops the current session token.
    */
   @Post('staff/logout')
+  @Public()
   public async logout(
     @Headers('x-staff-token') token: string | undefined,
   ): Promise<ApiOkBody<{ loggedOut: true }>> {

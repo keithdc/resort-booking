@@ -5,6 +5,8 @@
  */
 
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { DefaultDenyGuard } from './default-deny.guard';
 import { IdentityController } from './identity.controller';
 import { PasswordResetController } from './password-reset.controller';
 import { PasswordResetLimiter } from './password-reset-limiter';
@@ -27,6 +29,8 @@ import { TwoFactorService } from './two-factor.service';
     IdentityService,
     IdentityRepository,
     StaffGuard,
+    // Global: every route is closed unless its method says @Public().
+    { provide: APP_GUARD, useClass: DefaultDenyGuard },
     LoginLimiter,
     SessionSweeperService,
     PasswordResetService,

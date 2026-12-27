@@ -16,6 +16,7 @@ import { AllowRoles, RequireRole } from '../../shared/roles/roles.decorator';
 import { CurrentStaff } from '../../shared/tenancy/current-staff.decorator';
 import { TenantGuard } from '../../shared/tenancy/tenant.guard';
 import { TenantScoped } from '../../shared/tenancy/tenant-scope.decorator';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class ExtrasController {
@@ -23,6 +24,7 @@ export class ExtrasController {
 
   @Get('properties/:slug/extras')
   @PublicRateLimit('read')
+  @Public()
   public async listPublished(@Param('slug') slug: string): Promise<ApiOkBody<ExtraService[]>> {
     return { status: 'ok', data: await this.extras.listPublishedForSlug(slug) };
   }

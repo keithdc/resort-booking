@@ -12,6 +12,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { StaffGuard } from '../../modules/identity/staff.guard';
 import { PublicRateLimitGuard } from './public-rate-limit';
+import { IS_PUBLIC_KEY } from './public.decorator';
 
 /** Public routes that do not use the shared guard, and what limits them instead. Reviewed by hand. */
 const OTHER_PROTECTION: Record<string, string> = {
@@ -122,5 +123,64 @@ describe('public routes and rate limits', () => {
     'GET /calendar/:file',
   ])('limits %s', (key) => {
     expect(routes.get(key)).toBe(true);
+  });
+});
+
+interface RouteFacts {
+  key: string;
+  staff: boolean;
+  marked: boolean;
+  classMarked: boolean;
+}
+
+/** Every route of every controller, with whether it asks for a staff session and whether its method says @Public(). */
+function allRoutes(): RouteFacts[] {
+  const routes: RouteFacts[] = [];
+  for (const file of controllerFiles(MODULES_DIR)) {
+    const exported = jest.requireActual<Record<string, unknown>>(file);
+    for (const value of Object.values(exported)) {
+      if (typeof value !== 'function' || Reflect.getMetadata('path', value) === undefined) {
+        continue;
+      }
+      const prefix = String(Reflect.getMetadata('path', value));
+      for (const name of Object.getOwnPropertyNames(value.prototype)) {
+        const handler: unknown = (value.prototype as Record<string, unknown>)[name];
+        if (typeof handler !== 'function' || Reflect.getMetadata('method', handler) === undefined) {
+          continue;
+        }
+        routes.push({
+          key: `${RequestMethod[Number(Reflect.getMetadata('method', handler))] ?? '?'} ${joinPath(prefix, String(Reflect.getMetadata('path', handler)))}`,
+          staff: [...guardsOf(value), ...guardsOf(handler)].includes(StaffGuard),
+          marked: Reflect.getMetadata(IS_PUBLIC_KEY, handler) === true,
+          classMarked: Reflect.getMetadata(IS_PUBLIC_KEY, value) === true,
+        });
+      }
+    }
+  }
+  return routes;
+}
+
+describe('every route is closed unless its method says @Public()', () => {
+  const routes = allRoutes();
+
+  it('finds the routes', () => {
+    expect(routes.length).toBeGreaterThan(100);
+  });
+
+  it('has no route that is neither staff-only nor marked @Public (the default-deny guard would refuse it for everyone)', () => {
+    expect(routes.filter((route) => !route.staff && !route.marked).map((route) => route.key)).toEqual([]);
+  });
+
+  it('has no route that is both marked @Public and behind the staff guard (one of the two is a mistake)', () => {
+    expect(routes.filter((route) => route.staff && route.marked).map((route) => route.key)).toEqual([]);
+  });
+
+  it('never marks a whole controller @Public: a staff route added to it later would be open', () => {
+    expect(routes.filter((route) => route.classMarked).map((route) => route.key)).toEqual([]);
+  });
+
+  it('lists the same public routes as the rate-limit review above', () => {
+    const marked = routes.filter((route) => route.marked).map((route) => route.key).sort();
+    expect(marked).toEqual([...publicRoutes().keys()].sort());
   });
 });

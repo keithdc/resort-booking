@@ -10,6 +10,7 @@ import type { Request } from 'express';
 import type { ApiOkBody } from '@resort-booking/shared-types';
 import { clientIp } from '../../shared/http/client-ip';
 import { PaymentWebhookService, type WebhookAck } from './payment-webhook.service';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class PaymentWebhookController {
@@ -21,6 +22,7 @@ export class PaymentWebhookController {
    */
   @Post('payments/webhooks/:provider')
   @HttpCode(200)
+  @Public()
   public async receive(@Param('provider') provider: string, @Req() request: RawBodyRequest<Request>): Promise<ApiOkBody<WebhookAck>> {
     const data = await this.webhooks.handle(provider, {
       rawBody: request.rawBody,

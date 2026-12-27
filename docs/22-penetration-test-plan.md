@@ -45,10 +45,12 @@ Each line has a pass condition. Anything else is a finding.
 - A2. Garbage, truncated and expired tokens return 401, never 500.
 - A3. After logout, password reset and password change, the old token stops working.
 - A4. Login: same message and similar timing for unknown email and wrong password (no account enumeration). Check forgot-password the same way.
+- A4b. Forgot password end to end, signed out, through the admin site (`/api/proxy/staff/password-reset/request|preview|complete`), not only against the API: each must reach the API without a session cookie. (A missing entry in the proxy's allow-list, `bff-http.ts`, once returned 401 here and locked people out; unit tests mock this layer, so only a real run catches it.)
 - A5. Login and forgot-password are rate limited (small burst). Lockout or delay appears.
 - A6. Password reset and invitation tokens: single use, expire, cannot be guessed (length and randomness), not logged.
 - A7. Two-factor: cannot be skipped by calling later routes directly, codes cannot be brute-forced (limit), the built-in dev key is absent in production mode.
 - A7b. Staff token header: the API reads only `x-staff-token`. Missing, empty, whitespace, very long (10 kB), wrong case of the value, a token in the query string or in `Authorization: Bearer` all return 401 `STAFF_UNAUTHORIZED`, never reach the handler, and never 500. A token from a deleted or disabled account, or one issued before a password change, is refused.
+- A7d. Default deny: against the production-mode build, call every route in the route inventory (method + path from the specs) with no token, a bad token, and a valid token of the wrong role. Only the `@Public` routes may answer without a valid session. Any other 2xx without a token is Critical. Also try the verbs a route does not declare (PUT, DELETE, PATCH, OPTIONS, HEAD) and trailing-slash, double-slash, upper-case and `%2e` variants of staff paths: none may reach a handler without a session.
 - A7c. Admin proxy: the browser cannot make the admin server forward a header it chose (`x-staff-token`, `Authorization`, cookies from another site). The proxy builds the API headers from an allow-list (`bff-http.ts`); confirm with a modified request.
 - A8. Cookie flags in production mode: `httpOnly`, `Secure`, `SameSite`. Token never appears in a URL, response body or log.
 - A9. Open sign-up is closed in production mode and with `ALLOW_REGISTRATION=false`.
@@ -138,7 +140,7 @@ Fix every Critical and High before go-live. Add a regression test for each fix, 
 - Guards are per controller (`StaffGuard`, `TenantGuard`, `RoleGuard`), not one global guard. A new controller with no guard would be open. The inventory specs are the safety net; test the real routes anyway.
 - The deployed demo runs in development mode (docs/20). It is not a model of production. Do not draw conclusions about production from it.
 - The API sets no HSTS header itself.
-- Staff routes authenticate with the `x-staff-token` header (`StaffGuard`), then `TenantGuard` and `RoleGuard`. Guest routes are public on purpose and rely on rate limits and booking reference + email.
+- Staff routes authenticate with the `x-staff-token` header. A global `DefaultDenyGuard` requires it on every route unless the method says `@Public()` (37 routes), then `TenantGuard` and `RoleGuard` apply. A route with no guard at all is refused, not open. Guest routes are public on purpose and rely on rate limits and booking reference + email.
 - Public read routes: 300 per minute per caller; search, quotes and availability have their own browse limit (120 per minute); payments 30 per 10 minutes; callers are grouped by IPv4 address or IPv6 /64.
 - A search or quote for more than 90 nights is refused (`STAY_TOO_LONG`), and search checks this before touching the database.
 - The guest search form skips a request identical to the page already shown, and one still loading. The API itself does not cache or merge identical requests; a version-based cache was considered and left out as more complex than needed.

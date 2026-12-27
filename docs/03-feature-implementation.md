@@ -36,6 +36,28 @@ Create:
 
 Wire the module into the NestJS app module. Add guards so guest tokens cannot call admin routes.
 
+### 4.1 Adding a route: the checklist
+
+Every route is **closed by default**. A global guard (`DefaultDenyGuard`, `modules/identity/default-deny.guard.ts`) refuses any request without a valid staff session unless the route's method says `@Public()`. So a forgotten decorator makes a route refuse everyone, never open to everyone. Answer one question first:
+
+**Is this route for signed-in staff?** (Almost every admin route is.)
+
+- Name the guards in this order, on the controller or the handler: `@UseGuards(StaffGuard, TenantGuard, RoleGuard)`. Do not add `@Public()`.
+- Every handler declares a role: `@RequireRole('admin')` (admins only) or `@AllowRoles('admin', 'employee')`. `RoleGuard` refuses a route with none.
+- Every handler declares its tenancy: `@TenantScoped({ resource, from, key })` for each id it names, or `@TenantExempt('how it is scoped')`.
+- A route that changes data is audited (`@Audited(...)`), see `audited-routes.spec.ts`.
+- Run `tenant-isolation.spec.ts`, `audited-routes.spec.ts` and `public-routes.spec.ts`. They read every controller, so nothing is registered by hand.
+
+**Is it for guests or the public?** (Search, quotes, holds, booking lookup, health, webhooks, sign-in.)
+
+- Put `@Public()` on the **method**. Never on the controller class: a staff route added to that class later would be open. A spec fails if a class carries it.
+- Give it a rate limit: `@PublicRateLimit('read' | 'payment' | 'calendar')`, or a limiter of its own plus an entry in the reviewed table of `public-routes.spec.ts` that says what limits it.
+- Validate every input with a DTO (the global pipe rejects unknown fields). Never trust ids from the client for tenancy; booking-level access is by reference plus email.
+- Return only what a guest may see (no guest or staff personal data). Add a test that asserts it.
+- A route that is called by another system (a payment webhook, a calendar feed) is public to the web but protected another way (signature check, secret in the address). Say which in the table and test it.
+
+The specs that must stay green: `public-routes.spec.ts` (every route is staff XOR `@Public`, never both, never neither), `tenant-isolation.spec.ts`, `audited-routes.spec.ts`, `default-deny.guard.spec.ts` (a real server: a route with no guard is refused).
+
 Consistent errors: `{ status: "error", message: string, code?: string }`.
 
 ## 5. Frontend feature

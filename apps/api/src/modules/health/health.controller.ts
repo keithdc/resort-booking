@@ -11,6 +11,7 @@ import { HealthService } from './health.service';
 import { TenantExempt } from '../../shared/tenancy/tenant-scope.decorator';
 import { RoleGuard } from '../../shared/roles/role.guard';
 import { RequireRole } from '../../shared/roles/roles.decorator';
+import { Public } from '../../shared/http/public.decorator';
 
 /** What anyone may learn: is the service up. Nothing about what it is built from or what is down. */
 export interface PublicHealth {
@@ -26,6 +27,7 @@ export class HealthController {
    * the build is behind the database schema, is not for the public (see the staff route below).
    */
   @Get('health')
+  @Public()
   public async getHealth(): Promise<PublicHealth> {
     return { ok: (await this.health.getStatus()).ok };
   }

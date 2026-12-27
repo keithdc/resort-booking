@@ -28,6 +28,7 @@ import { clientIp } from '../../shared/http/client-ip';
 import { HoldRateLimiter } from './hold-rate-limiter';
 import { InventoryService } from './inventory.service';
 import { PromoRateLimiter } from './promo-rate-limiter';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class InventoryController {
@@ -42,6 +43,7 @@ export class InventoryController {
    * Guest quote: API owns nights, total, and availability.
    */
   @Get('quotes')
+  @Public()
   public async getQuote(@Query() query: QuoteQueryDto, @Req() request: Request): Promise<ApiOkBody<Quote>> {
     await this.holdLimiter.checkBrowse(clientIp(request));
     await this.promoLimiter.check(clientIp(request), query.promoCode);
@@ -52,6 +54,7 @@ export class InventoryController {
    * Pressing Apply on a promo code: may this email use it? 409 PROMO_ALREADY_USED when a once-per-guest code was used.
    */
   @Post('quotes/promo-check')
+  @Public()
   public async checkPromo(@Body() body: PromoCheckDto, @Req() request: Request): Promise<ApiOkBody<null>> {
     const ip = clientIp(request);
     await this.holdLimiter.checkBrowse(ip);
@@ -64,6 +67,7 @@ export class InventoryController {
    * Guest stay search across one property or all properties.
    */
   @Get('search')
+  @Public()
   public async searchStays(@Query() query: SearchQueryDto, @Req() request: Request): Promise<ApiOkBody<HouseSearchResult[]>> {
     await this.holdLimiter.checkBrowse(clientIp(request));
     return { status: 'ok', data: await this.inventory.searchStays(query) };
@@ -73,6 +77,7 @@ export class InventoryController {
    * Unavailable dates for one house so guest pickers can disable them.
    */
   @Get('properties/:slug/houses/:houseSlug/availability')
+  @Public()
   public async getHouseAvailability(
     @Param('slug') slug: string,
     @Param('houseSlug') houseSlug: string,
@@ -87,6 +92,7 @@ export class InventoryController {
    * Nights when no house at the property is free.
    */
   @Get('properties/:slug/availability')
+  @Public()
   public async getPropertyAvailability(
     @Param('slug') slug: string,
     @Query() query: PropertyAvailabilityQueryDto,
@@ -100,6 +106,7 @@ export class InventoryController {
    * Starts a house freeze. TTL depends on payment method.
    */
   @Post('holds')
+  @Public()
   public async createHold(@Body() body: CreateHoldDto, @Req() request: Request): Promise<ApiOkBody<Hold>> {
     const ip = clientIp(request);
     await this.holdLimiter.checkHold(ip, body.bookerEmail);
@@ -114,6 +121,7 @@ export class InventoryController {
    */
   @Get('holds/:id')
   @PublicRateLimit('read')
+  @Public()
   public async getHold(@Param('id') id: string): Promise<ApiOkBody<Hold>> {
     return { status: 'ok', data: await this.inventory.getHold(id) };
   }

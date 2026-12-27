@@ -107,6 +107,13 @@ export function isProxyMethod(method: string): method is ProxyMethod {
 }
 
 const AUTH_POSTS: ReadonlySet<string> = new Set(['/staff/login', '/staff/login/two-factor', '/staff/register', '/staff/invites/accept']);
+/** POSTs that need no session and set no cookie: an invitation preview and the forgot-password steps (nobody is signed in). */
+const PUBLIC_POSTS: ReadonlySet<string> = new Set([
+  '/staff/invites/preview',
+  '/staff/password-reset/request',
+  '/staff/password-reset/preview',
+  '/staff/password-reset/complete',
+]);
 const PUBLIC_GET_PATTERNS: readonly RegExp[] = [/^\/staff\/register\/status$/, /^\/staff\/invites\/[A-Za-z0-9_-]{1,200}\/preview$/];
 const SEGMENT = /^[A-Za-z0-9._~-]{1,100}$/;
 
@@ -155,7 +162,7 @@ export function classifyRoute(method: ProxyMethod, path: string): RouteKind | nu
   if (method === 'POST' && path === '/staff/logout') {
     return 'logout';
   }
-  if (method === 'POST' && path === '/staff/invites/preview') {
+  if (method === 'POST' && PUBLIC_POSTS.has(path)) {
     return 'public';
   }
   if (method === 'GET' && PUBLIC_GET_PATTERNS.some((pattern: RegExp): boolean => pattern.test(path))) {

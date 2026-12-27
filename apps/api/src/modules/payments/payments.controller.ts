@@ -9,6 +9,7 @@ import type { ApiOkBody, MockPaymentResult, PaymentSummary } from '@resort-booki
 import { PublicRateLimit } from '../../shared/http/public-rate-limit';
 import { MockPaymentDto } from './dto/mock-payment.dto';
 import { PaymentsService } from './payments.service';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class PaymentsController {
@@ -19,6 +20,7 @@ export class PaymentsController {
    */
   @Post('holds/:holdId/payment')
   @PublicRateLimit('payment')
+  @Public()
   public async start(@Param('holdId') holdId: string): Promise<ApiOkBody<PaymentSummary>> {
     return { status: 'ok', data: await this.payments.startPayment(holdId) };
   }
@@ -28,6 +30,7 @@ export class PaymentsController {
    */
   @Post('holds/:holdId/cancel')
   @PublicRateLimit('payment')
+  @Public()
   public async cancel(@Param('holdId') holdId: string): Promise<ApiOkBody<null>> {
     await this.payments.cancelHold(holdId);
     return { status: 'ok', data: null };
@@ -38,6 +41,7 @@ export class PaymentsController {
    */
   @Post('payments/:paymentId/mock/complete')
   @PublicRateLimit('payment')
+  @Public()
   public async completeMock(
     @Param('paymentId') paymentId: string,
     @Body() body: MockPaymentDto,

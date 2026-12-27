@@ -12,6 +12,7 @@ import { Controller, Get, Param, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { PublicRateLimit } from '../../shared/http/public-rate-limit';
 import { CalendarExportService } from './calendar-export.service';
+import { Public } from '../../shared/http/public.decorator';
 
 @Controller()
 export class CalendarFeedController {
@@ -19,6 +20,7 @@ export class CalendarFeedController {
 
   @Get('calendar/:file')
   @PublicRateLimit('calendar')
+  @Public()
   public async feed(@Param('file') file: string, @Res() response: Response): Promise<void> {
     const body = await this.exporter.render(file);
     response.setHeader('X-Robots-Tag', 'noindex, nofollow');

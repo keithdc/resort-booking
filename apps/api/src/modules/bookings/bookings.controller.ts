@@ -13,6 +13,7 @@ import { BookingLookupDto } from './dto/booking-lookup.dto';
 import { RebookDto } from './dto/rebook.dto';
 import { BookingsService } from './bookings.service';
 import { RebookService } from './rebook.service';
+import { Public } from '../../shared/http/public.decorator';
 
 /**
  * Guest self-service. The booking reference plus the email it was made with is the key; there are
@@ -31,6 +32,7 @@ export class BookingsController {
    */
   @Post('lookup')
   @HttpCode(200)
+  @Public()
   public async lookup(@Body() body: BookingLookupDto, @Req() request: Request): Promise<ApiOkBody<GuestBooking>> {
     await this.limiter.check(clientIp(request), body.reference);
     return { status: 'ok', data: await this.bookings.lookup(body) };
@@ -41,6 +43,7 @@ export class BookingsController {
    */
   @Post('cancel')
   @HttpCode(200)
+  @Public()
   public async cancel(@Body() body: BookingLookupDto, @Req() request: Request): Promise<ApiOkBody<GuestBooking>> {
     await this.limiter.check(clientIp(request), body.reference);
     return { status: 'ok', data: await this.bookings.cancel(body) };
@@ -51,6 +54,7 @@ export class BookingsController {
    */
   @Post('rebook/availability')
   @HttpCode(200)
+  @Public()
   public async rebookAvailability(@Body() body: BookingLookupDto, @Req() request: Request): Promise<ApiOkBody<HouseAvailability>> {
     await this.limiter.check(clientIp(request), body.reference);
     return { status: 'ok', data: await this.rebooks.availabilityFor(body) };
@@ -61,6 +65,7 @@ export class BookingsController {
    */
   @Post('rebook/quote')
   @HttpCode(200)
+  @Public()
   public async rebookQuote(@Body() body: RebookDto, @Req() request: Request): Promise<ApiOkBody<RebookQuote>> {
     await this.limiter.check(clientIp(request), body.reference);
     return { status: 'ok', data: await this.rebooks.quote(body) };
@@ -71,6 +76,7 @@ export class BookingsController {
    */
   @Post('rebook')
   @HttpCode(200)
+  @Public()
   public async rebook(@Body() body: RebookDto, @Req() request: Request): Promise<ApiOkBody<RebookResult>> {
     await this.limiter.check(clientIp(request), body.reference);
     return { status: 'ok', data: await this.rebooks.rebook(body) };

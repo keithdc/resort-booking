@@ -83,8 +83,19 @@ describe('classifyRoute', () => {
     expect(classifyRoute('GET', '/staff/register/status')).toBe('public');
     expect(classifyRoute('GET', '/staff/invites/abc123/preview')).toBe('public');
     expect(classifyRoute('POST', '/staff/invites/preview')).toBe('public');
+    // Forgot password: nobody is signed in, so these must go out without a session (a 401 here locked people out).
+    expect(classifyRoute('POST', '/staff/password-reset/request')).toBe('public');
+    expect(classifyRoute('POST', '/staff/password-reset/preview')).toBe('public');
+    expect(classifyRoute('POST', '/staff/password-reset/complete')).toBe('public');
     expect(classifyRoute('GET', '/staff/me')).toBe('session');
     expect(classifyRoute('DELETE', '/staff/me/sessions/abc')).toBe('session');
+  });
+
+  it('keeps the reset routes POST-only and exact: another method or a longer path still needs a session', () => {
+    expect(classifyRoute('GET', '/staff/password-reset/request')).toBe('session');
+    expect(classifyRoute('DELETE', '/staff/password-reset/complete')).toBe('session');
+    expect(classifyRoute('POST', '/staff/password-reset/request/extra')).toBe('session');
+    expect(classifyRoute('POST', '/staff/password-reset')).toBe('session');
   });
 
   it('does not treat a GET of a sign-in path as public, and never lets a public read take another method', () => {
